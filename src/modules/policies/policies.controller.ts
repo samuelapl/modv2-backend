@@ -15,7 +15,6 @@ export class PoliciesController {
   constructor(private readonly service: PoliciesService) {}
 
   @Get()
-  @RequirePermissions(Permission.POLICIES_MANAGE)
   @ApiOperation({ summary: 'List all policies with their current values' })
   list() {
     return this.service.list();
