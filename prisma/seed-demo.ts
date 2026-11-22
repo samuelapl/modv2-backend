@@ -85,7 +85,7 @@ const PERSONNEL_CHANGE: PersonnelStatus[] = [
   PersonnelStatus.ON_LEAVE,
   PersonnelStatus.TRANSFERRED,
   PersonnelStatus.RETIRED,
-  PersonnelStatus.SEPARATED,
+  PersonnelStatus.ACTIVE,
 ];
 
 // ---------------------------------------------------------------------------

@@ -80,6 +80,7 @@ async function main() {
         Permission.CATEGORIES_READ,
         Permission.TRAINING_MANAGE_COURSES,
         Permission.TRAINING_LOG_ATTENDANCE,
+        Permission.EXAMS_MANAGE_BANK,
         Permission.APPLICATIONS_VIEW_ALL,
         Permission.STORAGE_UPLOAD,
         Permission.STORAGE_DOWNLOAD,
@@ -107,6 +108,7 @@ async function main() {
         Permission.CATEGORIES_READ,
         Permission.EXAMS_MANAGE_SCHEDULES,
         Permission.EXAMS_GRADE_LOCKED,
+        Permission.EXAMS_MANAGE_BANK,
         Permission.STORAGE_UPLOAD,
         Permission.STORAGE_DOWNLOAD,
       ],
@@ -621,6 +623,534 @@ async function main() {
   });
 
   console.log(`Seeded all 12 test user accounts (Default password: ${SEED_PASSWORD})`);
+
+  // -------------------------------------------------------------------------
+  // 4b. Seed Baseline Theoretical Exam Question Bank (4-Language Parity)
+  // -------------------------------------------------------------------------
+  const trnAdminUser = await prisma.user.findFirst({ where: { email: 'training.admin@mod.gov.et' } });
+  const authorId = trnAdminUser?.id || (await prisma.user.findFirst())!.id;
+
+  const baselineQuestions = [
+    {
+      code: 'Q-SIGNS-001',
+      categoryCode: 'COMMON',
+      topicCategory: 'ROAD_SIGNS' as any,
+      questionText: {
+        en: 'What is the mandatory action when approaching an octagonal red STOP sign?',
+        am: 'ባለ ስምንት ማዕዘን ቀይ የቁም (STOP) ምልክት ሲያጋጥምህ ምን ማድረግ ግዴታ ነው?',
+        om: 'Mallattoo Dhaabi (STOP) boca saddeetii diimaa yeroo argitu maaltu dirqama ta’a?',
+        ti: 'ባዓል 8 ኩርናዕ ቀይሕ ምልክት ደውበል (STOP) እንትገጥመካ እንታይ ምግባር ግቡእ እዩ?',
+      },
+      options: [
+        {
+          id: 'A',
+          text: {
+            en: 'Slow down and proceed if no vehicles are visible',
+            am: 'ፍጥነት በመቀነስ ተሽከርካሪ ከሌለ በቀጥታ ማለፍ',
+            om: 'Saffisa hir’isuun yoo konkolaataan hin jirre darbuu',
+            ti: 'ፍጥነት ብምንካይ መኪና እንተዘየላ ምሕላፍ',
+          },
+        },
+        {
+          id: 'B',
+          text: {
+            en: 'Come to a complete stop at the stop line before proceeding',
+            am: 'ከማለፍህ በፊት በማቆሚያው መስመር ላይ ሙሉ በሙሉ መቆም',
+            om: 'Osoo hin darbin dura sarara dhaabbachuu irratti guutummaatti dhaabbachuu',
+            ti: 'ቅድሚ ምሕላፍካ ኣብቲ መስመር ምቁራጽ ምሉእ ብምሉእ ደው ምባል',
+          },
+        },
+        {
+          id: 'C',
+          text: {
+            en: 'Sound the horn and continue at the same speed',
+            am: 'ክላክስ በማሰማት በተመሳሳይ ፍጥነት መቀጠል',
+            om: 'Turunbaa dhageessisuun saffisa walfakkaataan itti fufuu',
+            ti: 'ክላክስ ብምስማዕ ብተመሳሳሊ ፍጥነት ምቕጻል',
+          },
+        },
+        {
+          id: 'D',
+          text: {
+            en: 'Stop only if pedestrians are crossing',
+            am: 'እግረኞች መንገድ እያቋረጡ ከሆነ ብቻ መቆም',
+            om: 'Yoo namoonni daandii qaxxaamuraa jiran qofa dhaabbachuu',
+            ti: 'እግረኛታት መንገዲ ይሳገሩ እንተሃልዮም ጥራሕ ደው ምባል',
+          },
+        },
+      ],
+      correctOptionId: 'B',
+      explanation: {
+        en: 'An octagonal STOP sign mandates a full halt behind the line before yielding and proceeding.',
+        am: 'ባለ ስምንት ማዕዘን የቁም ምልክት ቅድሚያ ከመስጠትህ በፊት ሙሉ በሙሉ እንድትቆም ያስገድዳል።',
+        om: 'Mallattoon STOP dura guutummaatti dhaabbachuu dirqisiisa.',
+        ti: 'ምልክት STOP ምሉእ ብምሉእ ደው ምባል የገድድ።',
+      },
+    },
+    {
+      code: 'Q-SIGNS-002',
+      categoryCode: 'COMMON',
+      topicCategory: 'ROAD_SIGNS' as any,
+      questionText: {
+        en: 'What does a triangular warning sign with red border and exclamation mark mean?',
+        am: 'ቀይ ጠርዝና የቃለ-አጋኖ ምልክት ያለው ባለ ሶስት ማዕዘን ምልክት ምን ያሳያል?',
+        om: 'Mallattoon roog-sadee sarara diimaa fi mallattoo dinqisifannaa qabu maal agarsiisa?',
+        ti: 'ቀይሕ ወሰን ዘለዎ ባለ 3 ኩርናዕ ምልክት እንታይ የረድእ?',
+      },
+      options: [
+        {
+          id: 'A',
+          text: {
+            en: 'General hazard / danger ahead, proceed with heightened caution',
+            am: 'አጠቃላይ አደጋ ከፊት አለ፤ በከፍተኛ ጥንቃቄ አሽከርክር',
+            om: 'Balaan fuuldura jira፤ of eeggannoo guddaadhaan oofi',
+            ti: 'ሓፈሻዊ ሓደጋ ኣሎ፤ ብልዑል ጥንቃቐ ምዝዋር',
+          },
+        },
+        {
+          id: 'B',
+          text: {
+            en: 'End of all speed restrictions',
+            am: 'የፍጥነት ገደብ ማብቂያ',
+            om: 'Dhuma daangaa saffisaa',
+            ti: 'መወዳእታ ናይ ፍጥነት ደረት',
+          },
+        },
+        {
+          id: 'C',
+          text: {
+            en: 'Hospital or first aid station ahead',
+            am: 'ሆስፒታል ወይም የመጀመሪያ እርዳታ ጣቢያ',
+            om: 'Hospitaala ykn buufata yaalaa',
+            ti: 'ሆስፒታል ወይ መበገሲ ሓገዝ',
+          },
+        },
+        {
+          id: 'D',
+          text: {
+            en: 'One-way military corridor',
+            am: 'የአንድ አቅጣጫ ወታደራዊ መንገድ',
+            om: 'Daandii kallattii tokkoo loltummaa',
+            ti: 'ናይ ሓደ ኣንፈት ወተሃደራዊ መንገዲ',
+          },
+        },
+      ],
+      correctOptionId: 'A',
+      explanation: {
+        en: 'A triangular sign with an exclamation point denotes unspecified general danger ahead requiring reduced speed.',
+        am: 'የቃለ አጋኖ ምልክት ያለው ባለ ሦስት ማዕዘን ምልክት ወደፊት አደጋ መኖሩንና ፍጥነት መቀነስ እንዳለብህ ያሳያል።',
+        om: 'Balaa fuuldura jiru agarsiisa.',
+        ti: 'ሓደጋ ከምዘሎ ዘመልክት እዩ።',
+      },
+    },
+    {
+      code: 'Q-RULES-001',
+      categoryCode: 'COMMON',
+      topicCategory: 'TRAFFIC_RULES' as any,
+      questionText: {
+        en: 'At an uncontrolled roundabout, who has the primary right-of-way?',
+        am: 'ምንም ዓይነት ምልክት በሌለው ክብ አደባባይ (Roundabout) ቅድሚያ የማን ነው?',
+        om: 'Rundabawutii mallattoo hin qabne irratti dursi kan eenyuuti?',
+        ti: 'ምልክት ኣብ ዘይብሉ ዓቢ አደባባይ (Roundabout) ቀዳምነት ናይ መን እዩ?',
+      },
+      options: [
+        {
+          id: 'A',
+          text: {
+            en: 'Vehicles already circulating inside the roundabout from the left',
+            am: 'ቀድመው በክብ አደባባዩ ውስጥ እየተዘዋወሩ ያሉ ተሽከርካሪዎች',
+            om: 'Konkolaattota duraan naannoo sana keessa naanna’aa jiran',
+            ti: 'ቅድም ኢለን ኣብቲ አደባባይ ዝዞራ ዘለዋ መካይን',
+          },
+        },
+        {
+          id: 'B',
+          text: {
+            en: 'Vehicles entering the roundabout at highest speed',
+            am: 'በከፍተኛ ፍጥነት ወደ አደባባዩ የሚገቡ ተሽከርካሪዎች',
+            om: 'Konkolaattota saffisa guddaan galan',
+            ti: 'ብልዑል ፍጥነት ናብቲ አደባባይ ዝአትዋ',
+          },
+        },
+        {
+          id: 'C',
+          text: {
+            en: 'Heavier vehicles regardless of location',
+            am: 'የመጫን አቅማቸው ትላልቅ የሆኑ ተሽከርካሪዎች',
+            om: 'Konkolaattota gurguddoo',
+            ti: 'ዝኸበዳ መካይን',
+          },
+        },
+        {
+          id: 'D',
+          text: {
+            en: 'Vehicles exiting to the right lane',
+            am: 'ወደ ቀኝ መስመር የሚወጡ ተሽከርካሪዎች',
+            om: 'Konkolaattota gara mirgaatti bahan',
+            ti: 'ናብ የማን ዝወጻ መካይን',
+          },
+        },
+      ],
+      correctOptionId: 'A',
+      explanation: {
+        en: 'Vehicles already circulating in the roundabout possess legal right-of-way over vehicles entering.',
+        am: 'አደባባዩ ውስጥ ያሉ ተሽከርካሪዎች ወደ አደባባዩ ከሚገቡት የመቅደም መብት አላቸው።',
+        om: 'Warri keessa jiran dursa qabu.',
+        ti: 'እተን ውሽጢ ዘለዋ ቀዳምነት ኣለወን።',
+      },
+    },
+    {
+      code: 'Q-MECH-001',
+      categoryCode: 'COMMON',
+      topicCategory: 'SAFETY_MECHANICS' as any,
+      questionText: {
+        en: 'What is the standard procedure when the engine temperature warning light turns RED while driving?',
+        am: 'እያሽከረከሩ እያሉ የሞተር ሙቀት ማሳወቂያ መብራት ቀይ ሆኖ ቢበራ ትክክለኛው እርምጃ ምንድን ነው?',
+        om: 'Osoo ooftuu ifaan teempireechara motoraa DIIMAA yoo ta’e tarkaanfiin sirriin maali?',
+        ti: 'እናዘወርካ እንተለኻ ናይ ሞተር ሙቐት መብራህቲ ቀይሕ እንተወሊዑ እንታይ ክግበር ኣለዎ?',
+      },
+      options: [
+        {
+          id: 'A',
+          text: {
+            en: 'Safely pull over immediately, turn off the engine, and allow it to cool before checking coolant',
+            am: 'ወዲያውኑ በጥንቃቄ መንገድ ይዘህ አቁም፤ ሞተሩን አጥፋ፤ ከመመርመርህ በፊት እንዲቀዘቅዝ አድርግ',
+            om: 'Baqqaana qabachuun dhaabi፤ motora dhaamsi፤ osoo hin sakatta’in dura akka qabbanaa’u godhi',
+            ti: 'ብጥንቃቐ ደው ኣብል፤ ሞተር ኣጥፍእ፤ ቅድሚ ምምርማርካ ክሳብ ዝዝሕል ተጸበ',
+          },
+        },
+        {
+          id: 'B',
+          text: {
+            en: 'Immediately open the radiator cap while the engine is hot to vent pressure',
+            am: 'ሞተሩ ትኩስ እያለ ጫናውን ለማስወጣት ወዲያውኑ የራዲያተሩን ክዳን መክፈት',
+            om: 'Qadaada raadiyeetaraa battalumatti banuu',
+            ti: 'ሞተር እናረሰነ እንከሎ ቀጥታ ናይ ራድያተር ክዳን ምኽፋት',
+          },
+        },
+        {
+          id: 'C',
+          text: {
+            en: 'Accelerate rapidly to increase air flow through the radiator',
+            am: 'አየር ወደ ራዲያተሩ እንዲገባ ፍጥነትን በከፍተኛ ሁኔታ መጨመር',
+            om: 'Qilleensi akka galu saffisa dabaluu',
+            ti: 'ንፋስ ንምእታው ፍጥነት ምውሳኽ',
+          },
+        },
+        {
+          id: 'D',
+          text: {
+            en: 'Ignore the light until reaching the destination base',
+            am: 'የመድረሻ ካምፕ እስክትደርስ ድረስ መብራቱን ችላ ማለት',
+            om: 'Hanga buufata geessutti ificha dhiisuu',
+            ti: 'ናብቲ ካምፕ ክሳብ ትበጽሕ ዕሽሽ ምባል',
+          },
+        },
+      ],
+      correctOptionId: 'A',
+      explanation: {
+        en: 'Never open a hot radiator cap (severe burn risk). Stop safely, shut down, and inspect after cooling.',
+        am: 'ሞተር ትኩስ እያለ ራዲያተር መክፈት ከባድ ቃጠሎ ያስከትላል። መኪናውን አቁመህ አጥፋ።',
+        om: 'Osoo ho’aa jiruu raadiyeetara hin banin.',
+        ti: 'እናረሰነ እንከሎ ራድያተር ኣይትክፈት።',
+      },
+    },
+    {
+      code: 'Q-MIL-001',
+      categoryCode: 'COMMON',
+      topicCategory: 'MILITARY_REGULATIONS' as any,
+      questionText: {
+        en: 'In a military vehicle convoy, what is the standard minimum safety following distance on open highway?',
+        am: 'በወታደራዊ ኮንቮይ ጉዞ ወቅት ክፍት አውራ ጎዳና ላይ በተሽከርካሪዎች መካከል ሊጠበቅ የሚገባው አነስተኛ ርቀት ስንት ነው?',
+        om: 'Imala konvoyii waraanaa keessatti daandii guddaa irratti fageenyi xiqqaan eegamu qabu meeqa?',
+        ti: 'ኣብ ወተሃደራዊ ኮንቮይ ኣብ ክፉት ጐደና ኣብ መንጎ መካይን ክህልዎ ዝግባእ ዝተሓተ ርሕቐት ክንደይ እዩ?',
+      },
+      options: [
+        {
+          id: 'A',
+          text: {
+            en: '50 to 100 meters, adjusting for speed and convoy commander orders',
+            am: 'ከ 50 እስከ 100 ሜትር፤ እንደ ፍጥነቱና የኮንቮይ አዛዥ ትዕዛዝ የሚስተካከል',
+            om: 'Meetira 50 hanga 100, saffisaa fi ajaja ajajaa irratti hundaa’uun',
+            ti: 'ካብ 50 ክሳብ 100 ሜትሮ፤ ከም ፍጥነትን ትእዛዝ ኣዛዝን ዝውሰን',
+          },
+        },
+        {
+          id: 'B',
+          text: {
+            en: '5 meters to prevent civilian vehicles from cutting in',
+            am: 'የሲቪል ተሽከርካሪዎች መሀል እንዳይገቡ 5 ሜትር ብቻ',
+            om: 'Meetira 5 qofa',
+            ti: '5 ሜትሮ ጥራሕ',
+          },
+        },
+        {
+          id: 'C',
+          text: {
+            en: '250 meters regardless of terrain',
+            am: 'በማንኛውም የመንገድ ሁኔታ 250 ሜትር',
+            om: 'Meetira 250',
+            ti: '250 ሜትሮ ኣብ ኩሉ ኩነታት',
+          },
+        },
+        {
+          id: 'D',
+          text: {
+            en: 'Bumper-to-bumper at all times',
+            am: 'የፊትና የኋላ መከላከያ (Bumper) እስኪነካካ ድረስ ተጠግቶ መጓዝ',
+            om: 'Walitti qabamuun oofuu',
+            ti: 'ተጣቢቕካ ምኻድ',
+          },
+        },
+      ],
+      correctOptionId: 'A',
+      explanation: {
+        en: 'MoD convoy directives enforce 50-100m inter-vehicle spacing to prevent accordion collisions and afford ambush dispersion.',
+        am: 'የመከላከያ ኮንቮይ መመሪያ የሰንሰለት ግጭትን ለመከላከል ከ50-100 ሜትር ርቀት እንዲጠበቅ ያዛል።',
+        om: 'Fageenya meetira 50-100 eeguun dirqama.',
+        ti: 'ናይ 50-100 ሜትሮ ርሕቐት ምሕላው ግቡእ እዩ።',
+      },
+    },
+    {
+      code: 'Q-HV-001',
+      categoryCode: 'CAT-HV',
+      topicCategory: 'SAFETY_MECHANICS' as any,
+      questionText: {
+        en: 'For heavy commercial/military trucks with pneumatic air brakes, what is the minimum safe operating air pressure?',
+        am: 'የአየር ፍሬን (Air Brake) ላላቸው ከባድ ወታደራዊ ተሽከርካሪዎች ደህንነቱ የተጠበቀ አነስተኛ የአየር ግፊት ስንት ነው?',
+        om: 'Konkolaattota gurguddoo qilleensaan hojjetaniif dhiibbaan qilleensaa xiqqaan maali?',
+        ti: 'ናይ ንፋስ ፍሬን ንዘለወን ከበድቲ መካይን ዝተሓተ ድሕነት ዘለዎ ጸቕጢ ንፋስ ክንደይ እዩ?',
+      },
+      options: [
+        {
+          id: 'A',
+          text: {
+            en: 'At least 60-70 psi (approx. 4.5-5.0 bar) before moving the vehicle',
+            am: 'ተሽከርካሪውን ከማንቀሳቀስህ በፊት ቢያንስ ከ 60-70 psi (ከ 4.5-5.0 ባር)',
+            om: 'Yoo xiqqaate 60-70 psi (bar 4.5-5.0) osoo hin sochoosin dura',
+            ti: 'ቅድሚ ምንቅስቓስ ብውሑዱ 60-70 psi (4.5-5.0 ባር)',
+          },
+        },
+        {
+          id: 'B',
+          text: {
+            en: '10 psi is sufficient for flat roads',
+            am: 'ለሜዳ መንገድ 10 psi በቂ ነው',
+            om: '10 psi ga’aadha',
+            ti: '10 psi እኹል እዩ',
+          },
+        },
+        {
+          id: 'C',
+          text: {
+            en: 'Air pressure is only needed when carrying heavy artillery',
+            am: 'የአየር ግፊት የሚያስፈልገው ከባድ መድፍ ሲጎተት ብቻ ነው',
+            om: 'Meeshaa waraanaa ulfaataa yoo harkisan qofa',
+            ti: 'ከቢድ ብረት እንትስሓብ ጥራሕ እዩ ዘድሊ',
+          },
+        },
+        {
+          id: 'D',
+          text: {
+            en: 'Above 200 psi',
+            am: 'ከ 200 psi በላይ',
+            om: '200 psi ol',
+            ti: 'ልዕሊ 200 psi',
+          },
+        },
+      ],
+      correctOptionId: 'A',
+      explanation: {
+        en: 'Air brakes require at least 60 psi to keep the spring brakes released; operating below this threshold causes brake lockup.',
+        am: 'የአየር ፍሬን ቢያንስ 60 psi ካልሞላ የስፕሪንግ ፍሬኑ ስለማይለቀቅ መኪናውን ማንቀሳቀስ አይቻልም።',
+        om: 'Yoo xiqqaate 60 psi barbaachisa.',
+        ti: 'ብውሑዱ 60 psi የድሊ።',
+      },
+    },
+    {
+      code: 'Q-SIGN-IMG-001',
+      categoryCode: 'COMMON',
+      topicCategory: 'ROAD_SIGNS' as any,
+      questionText: {
+        en: 'Which of the following signs indicates that oncoming traffic has priority (You must give way to oncoming vehicles)?',
+        am: 'ከሚከተሉት ምልክቶች መካከል ከፊት ለሚመጣ ተሽከርካሪ ቅድሚያ መስጠት እንዳለብህ የሚያመለክተው የትኛው ነው?',
+        om: 'Mallattoolee armaan gadii keessaa konkolaataa fuulduraa dhufuuf dursa kennisiisu kami?',
+        ti: 'ካብዞም ዝስዕቡ ምልክታት ናይ ቅድሚት ንዝመጽእ መኪና ቀዳምነት ክትህብ ዘገድድ ኣየናይ እዩ?',
+      },
+      options: [
+        {
+          id: 'A',
+          imageUrl: 'road-signs/yield-to-oncoming.svg',
+          text: {},
+        },
+        {
+          id: 'B',
+          imageUrl: 'road-signs/priority-over-oncoming.svg',
+          text: {},
+        },
+        {
+          id: 'C',
+          imageUrl: 'road-signs/yield-sign.svg',
+          text: {},
+        },
+        {
+          id: 'D',
+          imageUrl: 'road-signs/stop-sign.svg',
+          text: {},
+        },
+      ],
+      correctOptionId: 'A',
+      explanation: {
+        en: 'Sign A (red circle with red arrow pointing forward) requires you to give way to oncoming traffic. Sign B indicates priority over oncoming traffic.',
+        am: 'ምልክት ሀ (ቀይ ቀስት ወደፊት ያለው ቀይ ክብ) ለሚመጣው ተሽከርካሪ ቅድሚያ መስጠት እንዳለብህ ያዛል። ምልክት ለ የቅድሚያ መብት እንዳለህ ያሳያል።',
+        om: 'Mallattoon A konkolaataa fuulduraa dhufuuf dursa kennuu qabda jedha.',
+        ti: 'ምልክት ሀ ንዝመጽእ መኪና ቀዳምነት ምሃብ ግቡእ ምዃኑ የረድእ።',
+      },
+    },
+    {
+      code: 'Q-SIGN-IMG-002',
+      categoryCode: 'COMMON',
+      topicCategory: 'ROAD_SIGNS' as any,
+      questionText: {
+        en: 'Which sign indicates a mandatory roundabout ahead where traffic moves in a circular direction?',
+        am: 'ክብ አደባባይ መኖሩንና በክብ አቅጣጫ ብቻ መዞር ግዴታ መሆኑን የሚያሳየው ምልክት የትኛው ነው?',
+        om: 'Mallattoolee armaan gadii keessaa rundaabawutii fi naanna’anii darbuu kan dirqisiisu kami?',
+        ti: 'ናይ ዙርያ ኣደባባይን ብክቢ ምንቅስቓስ ግዴታ ምዃኑን ዘመልክት ምልክት ኣየናይ እዩ?',
+      },
+      options: [
+        {
+          id: 'A',
+          imageUrl: 'road-signs/roundabout.svg',
+          text: {},
+        },
+        {
+          id: 'B',
+          imageUrl: 'road-signs/mandatory-left.svg',
+          text: {},
+        },
+        {
+          id: 'C',
+          imageUrl: 'road-signs/mandatory-straight.svg',
+          text: {},
+        },
+        {
+          id: 'D',
+          imageUrl: 'road-signs/mandatory-right.svg',
+          text: {},
+        },
+      ],
+      correctOptionId: 'A',
+      explanation: {
+        en: 'The blue circular sign with three rotating white arrows designates a compulsory roundabout junction.',
+        am: 'ሰማያዊ ክብ ውስጥ ሶስት ተዘዋዋሪ ቀስቶች ያሉት ምልክት የግዴታ ክብ አደባባይ መሆኑን ያመለክታል።',
+        om: 'Mallattoon naanna’uu rundaabawutii agarsiisa.',
+        ti: 'ክብ ኣደባባይ ዘመልክት ምልክት እዩ።',
+      },
+    },
+    {
+      code: 'Q-SIGN-IMG-003',
+      categoryCode: 'COMMON',
+      topicCategory: 'ROAD_SIGNS' as any,
+      questionText: {
+        en: 'Which of the following signs strictly prohibits the entry of heavy military transport trucks or commercial goods vehicles?',
+        am: 'ከባድ የጭነትና የኮንቮይ ተሽከርካሪዎች እንዳይገቡ በጥብቅ የተከለከለ መሆኑን የሚያመለክተው የትኛው ነው?',
+        om: 'Konkolaattonni fe’umsaa gurguddoon akka hin galle kan dhorku mallattoo kami?',
+        ti: 'ከበድቲ መካይን ናይ ጽዕነት ንኸይኣትዋ ዝኽልክል ምልክት ኣየናይ እዩ?',
+      },
+      options: [
+        {
+          id: 'A',
+          imageUrl: 'road-signs/no-trucks.svg',
+          text: {},
+        },
+        {
+          id: 'B',
+          imageUrl: 'road-signs/no-entry.svg',
+          text: {},
+        },
+        {
+          id: 'C',
+          imageUrl: 'road-signs/speed-50.svg',
+          text: {},
+        },
+        {
+          id: 'D',
+          text: {
+            en: 'None of the above',
+            am: 'ከላይ ከተጠቀሱት ውስጥ የለም',
+            om: 'Kan armaan olii keessaa tokkollee miti',
+            ti: 'ካብቶም ላዕሊ ዝተጠቕሱ ዋላ ሓደ ኣይኮነን',
+          },
+        },
+      ],
+      correctOptionId: 'A',
+      explanation: {
+        en: 'Sign A shows a heavy goods vehicle in a red prohibition circle, prohibiting trucks. Sign B prohibits all entry.',
+        am: 'ምልክት ሀ በውስጡ የጭነት መኪና ያለበት ቀይ ክልከላ ክብ ሲሆን የጭነት መኪናዎች እንዳይገቡ ይከለክላል።',
+        om: 'Mallattoon A konkolaattota fe’umsaa dhowwa.',
+        ti: 'ምልክት ሀ ንናይ ጽዕነት መካይን ዝኽልክል እዩ።',
+      },
+    },
+    {
+      code: 'Q-SIGN-IMG-004',
+      categoryCode: 'COMMON',
+      topicCategory: 'ROAD_SIGNS' as any,
+      questionText: {
+        en: 'Which of the following signs indicates the end of all speed restrictions and passing prohibitions?',
+        am: 'ቀደም ሲል የተጣሉ የፍጥነት ገደቦችና ክልከላዎች በሙሉ ማብቃታቸውን የሚያመለክተው የትኛው ነው?',
+        om: 'Mallattoolee armaan gadii keessaa dhuma daangaa saffisaa fi dhorkaa hunda kan agarsiisu kami?',
+        ti: 'ኩሎም ናይ ፍጥነት ቀይድታትን ክልከላታትን ምውዳኦም ዘመልክት ምልክት ኣየናይ እዩ?',
+      },
+      options: [
+        {
+          id: 'A',
+          imageUrl: 'road-signs/end-of-restrictions.svg',
+          text: {},
+        },
+        {
+          id: 'B',
+          imageUrl: 'road-signs/speed-50.svg',
+          text: {},
+        },
+        {
+          id: 'C',
+          imageUrl: 'road-signs/no-entry.svg',
+          text: {},
+        },
+        {
+          id: 'D',
+          imageUrl: 'road-signs/yield-sign.svg',
+          text: {},
+        },
+      ],
+      correctOptionId: 'A',
+      explanation: {
+        en: 'The white circle with black diagonal stripes cancels all previously posted prohibitions and maximum speed limits.',
+        am: 'ነጭ ክብ ላይ ሰያፍ ጥቁር መስመሮች ያሉት ምልክት ቀደም ሲል የተጣሉ ክልከላዎችንና የፍጥነት ገደቦችን በሙሉ ያነሳል።',
+        om: 'Mallattoon kun dhuma dhorkaa hunda agarsiisa.',
+        ti: 'ምልክት መወዳእታ ኩሎም ክልከላታት እዩ።',
+      },
+    },
+  ];
+
+  for (const q of baselineQuestions) {
+    await prisma.examQuestion.upsert({
+      where: { code: q.code },
+      update: {
+        categoryCode: q.categoryCode,
+        topicCategory: q.topicCategory,
+        questionText: q.questionText,
+        options: q.options,
+        correctOptionId: q.correctOptionId,
+        explanation: q.explanation,
+      },
+      create: {
+        ...q,
+        createdById: authorId,
+      },
+    });
+  }
+  console.log(`Seeded ${baselineQuestions.length} Baseline Multilingual Exam Questions.`);
   console.log('--- Seed Completed Successfully! ---');
 }
 

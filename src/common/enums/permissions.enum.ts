@@ -35,6 +35,7 @@ export enum Permission {
   // 7. Examinations & Assessments
   EXAMS_MANAGE_SCHEDULES = 'exams:manage_schedules',
   EXAMS_GRADE_LOCKED = 'exams:grade_locked',
+  EXAMS_MANAGE_BANK = 'exams:manage_bank',
 
   // 8. Medical Fitness (Data Minimized)
   MEDICAL_RECORD_FIT = 'medical:record_fit',

@@ -6,6 +6,7 @@ export const ALLOWED_BUCKETS = [
   'national-licenses',
   'medical-documents',
   'certificates',
+  'question-images',
 ] as const;
 
 export type AllowedBucket = (typeof ALLOWED_BUCKETS)[number];

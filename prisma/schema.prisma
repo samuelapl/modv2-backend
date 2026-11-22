@@ -85,6 +85,8 @@ model User {
   suspensionsClosed      SuspensionRecord[]     @relation("SuspensionCloser")
   trainingSessionsLed    TrainingBatchSession[] @relation("BatchInstructor")
   notifications          Notification[]
+  authoredQuestions      ExamQuestion[]         @relation("QuestionAuthor")
+  examinerSessions       ExamSession[]          @relation("SessionExaminer")
 
   @@index([serviceNumber])
 }
@@ -149,6 +151,7 @@ model DriverProfile {
   applications      Application[]
   trainingRecords   TrainingEnrollment[]
   examRecords       ExaminationRecord[]
+  examSessions      ExamSession[]
   medicalReviews    MedicalFitnessReview[]
   issuedCredentials IssuedCredential[]
   incidents         IncidentReport[]
@@ -256,6 +259,7 @@ model Application {
   approvals           ApplicationApproval[]
   trainingEnrollments TrainingEnrollment[]
   examRecords         ExaminationRecord[]
+  examSessions        ExamSession[]
   medicalReviews      MedicalFitnessReview[]
   priorPermit         PriorPermit?
 
@@ -439,6 +443,103 @@ model ExaminationRecord {
   examDate        DateTime      @default(now())
   evidenceUrl     String? // MinIO link to scanned test sheet
   notes           String?
+  examSession     ExamSession?
+}
+
+// -------------------------------------------------------------
+// 5b. THEORETICAL EXAM QUESTION BANK & QUOTAS
+// -------------------------------------------------------------
+
+enum ExamTopicCategory {
+  ROAD_SIGNS
+  TRAFFIC_RULES
+  SAFETY_MECHANICS
+  MILITARY_REGULATIONS
+}
+
+model ExamQuestion {
+  id               String            @id @default(uuid())
+  code             String            @unique // e.g. Q-SIGNS-001
+  categoryCode     String            // "COMMON", "CAT-LV", "CAT-HV", "CAT-PT", "CAT-SP"
+  topicCategory    ExamTopicCategory
+  questionText     Json              // { en: string, am: string, om: string, ti: string }
+  questionImageUrl String?           // MinIO URL for diagram/sign
+  options          Json              // [ { id: "A", text: { en, am, om, ti }, imageUrl?: string }, ... ]
+  correctOptionId  String            // "A" | "B" | "C" | "D"
+  explanation      Json?             // { en: string, am: string, om: string, ti: string }
+  points           Int               @default(1)
+  isActive         Boolean           @default(true)
+  createdById      String
+  createdBy        User              @relation("QuestionAuthor", fields: [createdById], references: [id])
+  sessionAnswers   ExamSessionAnswer[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([categoryCode, topicCategory, isActive])
+}
+
+model ExamTopicQuota {
+  id            String            @id @default(uuid())
+  categoryCode  String            // "COMMON", "CAT-LV", "CAT-HV", etc.
+  topicCategory ExamTopicCategory
+  questionCount Int               @default(10)
+  updatedAt     DateTime          @updatedAt
+
+  @@unique([categoryCode, topicCategory])
+}
+
+// -------------------------------------------------------------
+// 5c. THEORETICAL EXAM DIGITAL SESSIONS & ATTEMPTS
+// -------------------------------------------------------------
+
+enum ExamSessionStatus {
+  IN_PROGRESS
+  SUBMITTED
+  TIMED_OUT
+  CANCELLED
+}
+
+model ExamSession {
+  id                  String             @id @default(uuid())
+  applicationId       String
+  application         Application        @relation(fields: [applicationId], references: [id])
+  driverProfileId     String
+  driverProfile       DriverProfile      @relation(fields: [driverProfileId], references: [id])
+  categoryCode        String             // Vehicle category being tested (e.g., "CAT-LV")
+  examinerUserId      String
+  examiner            User               @relation("SessionExaminer", fields: [examinerUserId], references: [id])
+  startedAt           DateTime           @default(now())
+  expiresAt           DateTime
+  durationMinutes     Int                @default(45)
+  totalQuestions      Int
+  passingScorePercent Int                @default(75)
+  status              ExamSessionStatus  @default(IN_PROGRESS)
+  violationCount      Int                @default(0)
+  scorePercent        Float?
+  outcome             ExamOutcome?
+  examinationRecordId String?            @unique
+  examinationRecord   ExaminationRecord? @relation(fields: [examinationRecordId], references: [id])
+  answers             ExamSessionAnswer[]
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@index([driverProfileId, status])
+  @@index([applicationId, status])
+  @@index([status, expiresAt])
+}
+
+model ExamSessionAnswer {
+  id               String       @id @default(uuid())
+  sessionId        String
+  session          ExamSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  questionId       String
+  question         ExamQuestion @relation(fields: [questionId], references: [id])
+  selectedOptionId String?      // "A", "B", "C", "D"
+  isFlagged        Boolean      @default(false)
+  answeredAt       DateTime     @default(now())
+
+  @@unique([sessionId, questionId])
+  @@index([sessionId])
 }
 
 // -------------------------------------------------------------
