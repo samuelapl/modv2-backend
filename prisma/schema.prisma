@@ -457,15 +457,29 @@ enum ExamTopicCategory {
   MILITARY_REGULATIONS
 }
 
+model ExamTopic {
+  id          String   @id @default(uuid())
+  code        String   @unique // e.g. "ROAD_SIGNS", "TRAFFIC_RULES", "FIRST_AID"
+  name        Json     // { en: string, am: string, om: string, ti: string }
+  description Json?    // { en: string, am: string, om: string, ti: string }
+  icon        String?  @default("BookOpen")
+  color       String?  @default("sky")
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 model ExamQuestion {
   id               String            @id @default(uuid())
   code             String            @unique // e.g. Q-SIGNS-001
   categoryCode     String            // "COMMON", "CAT-LV", "CAT-HV", "CAT-PT", "CAT-SP"
-  topicCategory    ExamTopicCategory
+  topicCategory    String
   questionText     Json              // { en: string, am: string, om: string, ti: string }
   questionImageUrl String?           // MinIO URL for diagram/sign
   options          Json              // [ { id: "A", text: { en, am, om, ti }, imageUrl?: string }, ... ]
   correctOptionId  String            // "A" | "B" | "C" | "D"
+  optionLayout     String            @default("LIST") // "LIST" (1 per row) | "GRID" (2 per row, for image choices)
   explanation      Json?             // { en: string, am: string, om: string, ti: string }
   points           Int               @default(1)
   isActive         Boolean           @default(true)
@@ -481,7 +495,8 @@ model ExamQuestion {
 model ExamTopicQuota {
   id            String            @id @default(uuid())
   categoryCode  String            // "COMMON", "CAT-LV", "CAT-HV", etc.
-  topicCategory ExamTopicCategory
+  topicCategory String
+  percentage    Int               @default(25) // percentage of exam (sums to 100%)
   questionCount Int               @default(10)
   updatedAt     DateTime          @updatedAt
 

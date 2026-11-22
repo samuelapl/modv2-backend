@@ -3,6 +3,9 @@ import * as bcrypt from 'bcryptjs';
 import { SEED_PASSWORD } from './seed-password';
 import { autoVerifiedIdentity } from '../src/modules/personnel/helpers/identity-verification.helper';
 import { Permission } from '../src/common/enums/permissions.enum';
+import { seedImageQuestions } from './seed-image-questions';
+import { seedPromptImageQuestions } from './seed-prompt-image-questions';
+import { seedDemo } from './seed-demo';
 
 const prisma = new PrismaClient();
 
@@ -625,8 +628,119 @@ async function main() {
   console.log(`Seeded all 12 test user accounts (Default password: ${SEED_PASSWORD})`);
 
   // -------------------------------------------------------------------------
-  // 4b. Seed Baseline Theoretical Exam Question Bank (4-Language Parity)
+  // 4b. Seed Baseline Theoretical Exam Topics & Question Bank (4-Language Parity)
   // -------------------------------------------------------------------------
+  const baselineTopics = [
+    {
+      code: 'ROAD_SIGNS',
+      order: 1,
+      icon: 'ShieldAlert',
+      color: 'sky',
+      name: {
+        en: 'Road Signs & Signals',
+        am: 'የመንገድ ምልክቶችና ማሳወቂያዎች',
+        om: 'Asxaa fi Mallattoolee Daandii',
+        ti: 'ናይ መንገዲ ምልክታትን ምልክታትን',
+      },
+      description: {
+        en: 'Regulatory, warning, and priority road signs.',
+        am: 'የቁጥጥር፣ የማስጠንቀቂያ እና የቅድሚያ የመንገድ ምልክቶች።',
+        om: 'Mallattoolee seeraa, akeekkachiisaa fi dursa daandii.',
+        ti: 'ናይ ምቁጽጻር፡ መተሓሳሰቢን ቅድሚትን ናይ መንገዲ ምልክታት።',
+      },
+    },
+    {
+      code: 'TRAFFIC_RULES',
+      order: 2,
+      icon: 'BookOpen',
+      color: 'violet',
+      name: {
+        en: 'Traffic Rules & Right of Way',
+        am: 'የትራፊክ ደንቦችና ቅድሚያ የመስጠት መብት',
+        om: 'Seera Tiraafikaa fi Mirga Dursi Kennuu',
+        ti: 'ሕግታት ትራፊክን መሰል ቅድሚትን',
+      },
+      description: {
+        en: 'Speed limits, lane discipline, and intersection rules.',
+        am: 'የፍጥነት ወሰን፣ የመስመር ዲሲፕሊን እና የመስቀለኛ መንገድ ደንቦች።',
+        om: 'Dangeffama ariitii, sirna sararaa fi seera qaxxaamuraa.',
+        ti: 'ወሰን ፍጥነት፡ ስርዓት መስመርን ሕግታት መስቀላዊ መንገዲን።',
+      },
+    },
+    {
+      code: 'SAFETY_MECHANICS',
+      order: 3,
+      icon: 'Wrench',
+      color: 'amber',
+      name: {
+        en: 'Vehicle Mechanics & Safety',
+        am: 'የተሽከርካሪ ሜካኒክስና ደህንነት',
+        om: 'Makaaniksii fi Nageenya Konkolaataa',
+        ti: 'ሜካኒክስ ተሽከርካሪን ድሕንነትን',
+      },
+      description: {
+        en: 'Braking systems, preventive maintenance, and tire safety.',
+        am: 'የፍሬን ስርዓቶች፣ የቅድመ ጥገና እና የጎማ ደህንነት።',
+        om: 'Sirna firiinii, suphaa dursaa fi nageenya gommaa.',
+        ti: 'ስርዓት ፍሬን፡ ቅድመ ምክልኻል ጽገናን ድሕንነት ጎማን።',
+      },
+    },
+    {
+      code: 'MILITARY_REGULATIONS',
+      order: 4,
+      icon: 'Shield',
+      color: 'emerald',
+      name: {
+        en: 'Military Convoys & Tactics',
+        am: 'የወታደራዊ ኮንቮይና ታክቲክ መመሪያዎች',
+        om: 'Kolonii Waraanaa fi Taktika Daandii',
+        ti: 'ወተሃደራዊ ኮንቮይን ታክቲካዊ መምርሒታትን',
+      },
+      description: {
+        en: 'Blackout driving, convoy discipline, and defense protocols.',
+        am: 'የጨለማ ጉዞ፣ የኮንቮይ ዲሲፕሊን እና የመከላከያ ደንቦች።',
+        om: 'Konkolaachisa dukkanaa, sirna kolonii fi dambiiwwan ittisaa.',
+        ti: 'ናይ ጸልማት ጉዕዞ፡ ስርዓት ኮንቮይን ናይ ምክልኻል ፕሮቶኮላትን።',
+      },
+    },
+  ];
+
+  for (const topic of baselineTopics) {
+    await prisma.examTopic.upsert({
+      where: { code: topic.code },
+      update: {
+        name: topic.name,
+        description: topic.description,
+        icon: topic.icon,
+        color: topic.color,
+        order: topic.order,
+      },
+      create: topic,
+    });
+  }
+
+  // Seed baseline quotas for COMMON (25% each)
+  for (const topic of baselineTopics) {
+    await prisma.examTopicQuota.upsert({
+      where: {
+        categoryCode_topicCategory: {
+          categoryCode: 'COMMON',
+          topicCategory: topic.code,
+        },
+      },
+      update: {
+        percentage: 25,
+        questionCount: 10,
+      },
+      create: {
+        categoryCode: 'COMMON',
+        topicCategory: topic.code,
+        percentage: 25,
+        questionCount: 10,
+      },
+    });
+  }
+
   const trnAdminUser = await prisma.user.findFirst({ where: { email: 'training.admin@mod.gov.et' } });
   const authorId = trnAdminUser?.id || (await prisma.user.findFirst())!.id;
 
@@ -1131,6 +1245,177 @@ async function main() {
         ti: 'ምልክት መወዳእታ ኩሎም ክልከላታት እዩ።',
       },
     },
+    {
+      code: 'Q-SCENARIO-001',
+      categoryCode: 'COMMON',
+      topicCategory: 'TRAFFIC_RULES' as any,
+      questionImageUrl: 'road-signs/diagram-intersection-priority.svg',
+      questionText: {
+        en: 'In the intersection scenario illustrated in the diagram above, which vehicle has the legal right-of-way to proceed first?',
+        am: 'በሥዕሉ ላይ በሚታየው የመስቀለኛ መንገድ ሁኔታ መሠረት መጀመሪያ የማለፍ ሕጋዊ የቅድሚያ መብት ያለው የትኛው ተሽከርካሪ ነው?',
+        om: "Haala daandii qaxxaamuraa fakkicha irratti mul'atu keessatti konkolaataan dursa darbuuf mirga seeraa qabu kami?",
+        ti: 'ኣብቲ ስእሊ ዝርአ ዘሎ ናይ መስቀላዊ መንገዲ ኩነታት፡ ቀዳምነት ናይ ምሕላፍ ሕጋዊ መሰል ዘለዎ ኣየናይ መኪና እዩ?',
+      },
+      options: [
+        {
+          id: 'A',
+          text: {
+            en: 'Vehicle 1 (Blue car) — continuing straight on the priority road',
+            am: 'ተሽከርካሪ 1 (ሰማያዊ መኪና) — በዋናው የቅድሚያ መንገድ ላይ ቀጥ ብሎ የሚጓዝ',
+            om: 'Konkolaataa 1 (Konkolaataa cuquliisa) — daandii dursa qabu irratti qajeeltee kan deemu',
+            ti: 'መኪና 1 (ሰማያዊ መኪና) — ኣብቲ ቀዳምነት ዘለዎ ቀንዲ መንገዲ ቀጥታ ዝኸይድ',
+          },
+        },
+        {
+          id: 'B',
+          text: {
+            en: 'Vehicle 2 (Red car) — turning left across oncoming traffic',
+            am: 'ተሽከርካሪ 2 (ቀይ መኪና) — ተቃራኒ አቅጣጫን አቋርጦ ወደ ግራ የሚታጠፍ',
+            om: 'Konkolaataa 2 (Konkolaataa diimaa) — gara bitaatti kan garagalu',
+            ti: 'መኪና 2 (ቀይሕ መኪና) — ንቕድሚት ዝመጽእ መንገዲ ቆሪጹ ናብ ጸጋም ዝጥወ',
+          },
+        },
+        {
+          id: 'C',
+          text: {
+            en: 'Vehicle 3 (Green truck) — waiting behind the yield line on the secondary road',
+            am: 'ተሽከርካሪ 3 (አረንጓዴ የጭነት መኪና) — በሁለተኛ ደረጃ መንገድ ላይ የቅድሚያ ስጥ መስመር ይዞ የሚጠብቅ',
+            om: 'Konkolaataa 3 (Konkolaataa magariisa) — sarara eeggannoo duuba kan dhaabbate',
+            ti: 'መኪና 3 (ቀጠልያ መኪና) — ኣብ ካልኣይ ደረጃ መንገዲ ድሕሪ ናይ ምሕላፍ መስመር ዘሎ',
+          },
+        },
+        {
+          id: 'D',
+          text: {
+            en: 'Whichever vehicle reached the intersection perimeter first',
+            am: 'ቀድሞ የመስቀለኛ መንገዱ ወሰን ላይ የደረሰው ተሽከርካሪ',
+            om: 'Konkolaataa dura qaxxaamura sana gahe kamiiyyuu',
+            ti: 'ቀዲሙ ናብቲ መስቀላዊ መንገዲ ዝበጽሐ መኪና',
+          },
+        },
+      ],
+      correctOptionId: 'A',
+      explanation: {
+        en: 'Vehicle 1 travels straight on the designated priority road and has primary right-of-way over Vehicle 2 (turning across opposing traffic) and Vehicle 3 (at the yield line).',
+        am: 'ተሽከርካሪ 1 የቅድሚያ መብት ባለው ዋና መንገድ ላይ ቀጥ ብሎ ስለሚጓዝ ከሌሎቹ ተሽከርካሪዎች ቀድሞ ያልፋል።',
+        om: 'Konkolaataan 1 daandii dursa qabu irra qajeeltee waan deemuuf dursa darba.',
+        ti: 'መኪና 1 ኣብቲ ቀዳምነት ዘለዎ ቀንዲ መንገዲ ቀጥታ ስለዝጓዓዝ ቀዲሙ ናይ ምሕላፍ መሰል ኣለዎ።',
+      },
+    },
+    {
+      code: 'Q-SIGN-PROMPT-001',
+      categoryCode: 'COMMON',
+      topicCategory: 'ROAD_SIGNS' as any,
+      questionImageUrl: 'road-signs/slippery-road.svg',
+      questionText: {
+        en: 'What hazard does the road sign shown above warn the driver about?',
+        am: 'ከላይ በምስሉ የሚታየው የማስጠንቀቂያ ምልክት ለአሽከርካሪው ምን ዓይነት የመንገድ አደጋን ያሳውቃል?',
+        om: "Mallattoon of eeggannoo armaan olitti mul'atu balaa akkamii konkolaachisaa akeekkachiisa?",
+        ti: 'ኣብ ላዕሊ ብምስሊ ዝርአ ዘሎ ምልክት ንዘዋሪ እንታይ ዓይነት ሓደጋ መንገዲ የጠንቅቕ?',
+      },
+      options: [
+        {
+          id: 'A',
+          text: {
+            en: 'Slippery road surface ahead; reduce speed, increase following distance, and avoid abrupt braking',
+            am: 'ወደፊት የሚያዳልጥ የመንገድ ገጽታ አለ፤ ፍጥነትህን ቀንስ፣ የርቀት ክፍተት ጠብቅ እና ድንገተኛ ፍሬን ከመያዝ ተቆጠብ',
+            om: "Daandii mucucaatu fuuldura jira፤ saffisa hir'isi, fageenya eeggadhu, fi tasa firii qabachuu irraa of qusadhu",
+            ti: 'ኣብ ቅድሚት ዘንሸራትት መንገዲ ኣሎ፤ ፍጥነትካ ኣጉድል፣ ርሕቐት ሓሉ፣ ድንገታዊ ፍሬን ካብ ምሓዝ ተቖጠብ',
+          },
+        },
+        {
+          id: 'B',
+          text: {
+            en: 'Winding road with dangerous consecutive hairpin curves ahead',
+            am: 'ተከታታይ አደገኛ ጠመዝማዛ መንገዶች ወደፊት አሉ',
+            om: 'Daandii micciiramaa balaa qabu fuuldura jira',
+            ti: 'ተኸታታሊ በላሕቲ ጒብጥታት ዘለዎ መንገዲ ኣብ ቅድሚት ኣሎ',
+          },
+        },
+        {
+          id: 'C',
+          text: {
+            en: 'Loose gravel or stone chippings on the road surface',
+            am: 'የተበታተኑ ጠጠሮችና ድንጋዮች በመንገዱ ላይ አሉ',
+            om: 'Cirracha daandii irra jiru',
+            ti: 'ዝተበታተነ ሑጻን ጸጸርን ኣብቲ መንገዲ ኣሎ',
+          },
+        },
+        {
+          id: 'D',
+          text: {
+            en: 'End of dual carriageway and lane narrowing',
+            am: 'ባለ ሁለት አቅጣጫ የተከፈለ መንገድ ማብቂያና የመንገድ መጥበብ',
+            om: 'Dhuma daandii guddaa fi daandiin dhiphachuu',
+            ti: 'መወዳእታ ናይ ክልተ ኣንፈት መንገዲን ምጽባብን',
+          },
+        },
+      ],
+      correctOptionId: 'A',
+      explanation: {
+        en: 'The triangular warning sign illustrates a skidding vehicle, indicating reduced traction from rain, mud, oil, or frost. Drivers must brake gently.',
+        am: 'ምልክቱ የሚያዳልጥ መንገድ መኖሩን ያሳያል፤ አሽከርካሪዎች እንዳይንሸራተቱ ፍጥነት መቀነስና ድንገተኛ ፍሬን አለመያዝ አለባቸው።',
+        om: "Mallattoon kun daandii mucucaatu agarsiisa፤ saffisa hir'isuun dirqama.",
+        ti: 'እዚ ምልክት ዘንሸራትት መንገዲ ከምዘሎ ዘጠንቅቕ እዩ፤ ፍጥነትካ ምጉዳል የድሊ።',
+      },
+    },
+    {
+      code: 'Q-SIGN-PROMPT-002',
+      categoryCode: 'COMMON',
+      topicCategory: 'SAFETY_MECHANICS' as any,
+      questionImageUrl: 'road-signs/steep-descent.svg',
+      questionText: {
+        en: 'When encountering the steep descent road sign shown above, what is the safest driving procedure?',
+        am: 'ከላይ የሚታየውን ከፍተኛ ቁልቁለት የሚያሳየውን የመንገድ ምልክት ሲያጋጥምህ ደህንነቱ የተጠበቀው የአነዳድ ዘዴ ምንድን ነው?',
+        om: "Mallattoo bu'iinsa ulfaataa armaan olitti mul'atu yoo argitu akkaataan oofuu nageenya qabu maali?",
+        ti: 'ኣብ ላዕሊ ዝርአ ዘሎ ናይ ቁልቁለት ምልክት ምስዘጋጥመካ ዝበለጸ ናይ ምዝዋር ሜላ እንታይ እዩ?',
+      },
+      options: [
+        {
+          id: 'A',
+          text: {
+            en: 'Shift into a lower gear to use engine compression braking; avoid resting foot on the brake pedal to prevent brake fade',
+            am: 'የፍሬን መዳከምን (Brake Fade) ለመከላከል ዝቅተኛ ማርሽ አስገብተህ በሞተር ፍሬን ተጠቀም፤ እግርህን ያለማቋረጥ ፍሬን ላይ አታሳርፍ',
+            om: "Giyaarii gadi aanaatti jijjiiruun humna motoraatiin fayyadami፤ firiin akka hin dadhabneef itti fufiinsaan hin dhiibin",
+            ti: 'ፍሬን ከይደክም ናብ ትሑት ማርሽ ኣእቲኻ ብሞተር ፍሬን ተጠቐም፤ ቀጻሊ ፍሬን ኣይትሓዝ',
+          },
+        },
+        {
+          id: 'B',
+          text: {
+            en: 'Shift into neutral (coast out of gear) to reduce engine rpm and save fuel',
+            am: 'ነዳጅ ለመቆጠብ ማርሹን አውጥተህ (Neutral) በከፍተኛ ፍጥነት ተንከባለል',
+            om: 'Bobaa qusachuuf gara niwutiraaliitti jijjiiri',
+            ti: 'ነዳዲ ንምቁጣብ ማርሽ ኣውጺእካ (Neutral) ምዝዋር',
+          },
+        },
+        {
+          id: 'C',
+          text: {
+            en: 'Switch off the engine ignition to descend quietly and cool the radiator',
+            am: 'ተሽከርካሪው በጸጥታ እንዲወርድ ሞተሩን አጥፋ',
+            om: 'Motora dhaamsi',
+            ti: 'ሞተር ኣጥፊእካ ቁልቁል ምውራድ',
+          },
+        },
+        {
+          id: 'D',
+          text: {
+            en: 'Keep highest overdrive gear engaged and pump the handbrake lever continuously',
+            am: 'በከፍተኛ ማርሽ እያሽከረከርክ የእጅ ፍሬኑን በተደጋጋሚ ሳብ',
+            om: "Giyaarii ol'aanaa qabadhuu firii harkaatiin fayyadami",
+            ti: 'ልዑል ማርሽ ሒዝካ ናይ ኢድ ፍሬን ምጥቃም',
+          },
+        },
+      ],
+      correctOptionId: 'A',
+      explanation: {
+        en: 'Continuous friction braking on steep downhill slopes causes severe brake overheating and total brake fade. Drivers must engage low gear and utilize engine braking.',
+        am: 'ቁልቁለት ላይ ፍሬን ያለማቋረጥ መያዝ ፍሬኑ እንዲግልና እንዳይሰራ ያደርጋል። ዝቅተኛ ማርሽ መጠቀም ወሳኝ ነው።',
+        om: "Bu'iinsa irratti giyaarii gadi aanaa fayyadamuun dursa qaba.",
+        ti: 'ኣብ ቁልቁለት ትሑት ማርሽ ምጥቃም ፍሬን ከይቃጸል ይሕግዝ።',
+      },
+    },
   ];
 
   for (const q of baselineQuestions) {
@@ -1151,7 +1436,30 @@ async function main() {
     });
   }
   console.log(`Seeded ${baselineQuestions.length} Baseline Multilingual Exam Questions.`);
-  console.log('--- Seed Completed Successfully! ---');
+
+  // -------------------------------------------------------------------------
+  // 9. Seed Road Sign Exam Questions (4 Image Options + MinIO Upload)
+  // -------------------------------------------------------------------------
+  console.log('\n--- Phase 9: Seeding Road Sign Image Option Questions ---');
+  await seedImageQuestions(prisma);
+
+  // -------------------------------------------------------------------------
+  // 10. Seed Prompt Scenario Exam Questions (Scenario SVGs + MinIO Upload)
+  // -------------------------------------------------------------------------
+  console.log('\n--- Phase 10: Seeding Prompt Scenario Image Questions ---');
+  await seedPromptImageQuestions(prisma);
+
+  // -------------------------------------------------------------------------
+  // 11. Seed Realistic Demo Drivers & Operational Records (100 Drivers)
+  // -------------------------------------------------------------------------
+  console.log('\n--- Phase 11: Seeding Demo Drivers & Operational Records ---');
+  await seedDemo(prisma);
+
+  console.log('\n===============================================================');
+  console.log('✅ ALL SEEDING PHASES COMPLETED SUCCESSFULLY!');
+  console.log('Next step: run Keycloak provisioning to sync all users:');
+  console.log('  npm run prisma:seed:keycloak');
+  console.log('===============================================================\n');
 }
 
 main()

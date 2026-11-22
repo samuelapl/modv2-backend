@@ -1,5 +1,4 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ExamTopicCategory } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsArray,
@@ -65,9 +64,10 @@ export class CreateExamQuestionDto {
   @IsString()
   categoryCode?: string;
 
-  @ApiProperty({ enum: ExamTopicCategory, example: ExamTopicCategory.ROAD_SIGNS })
-  @IsEnum(ExamTopicCategory)
-  topicCategory: ExamTopicCategory;
+  @ApiProperty({ example: 'ROAD_SIGNS' })
+  @IsString()
+  @IsNotEmpty()
+  topicCategory: string;
 
   @ApiProperty({ type: LocalizedTextDto })
   @ValidateNested()
@@ -89,6 +89,12 @@ export class CreateExamQuestionDto {
   @IsString()
   @IsIn(['A', 'B', 'C', 'D'])
   correctOptionId: string;
+
+  @ApiPropertyOptional({ enum: ['LIST', 'GRID'], default: 'LIST' })
+  @IsOptional()
+  @IsString()
+  @IsIn(['LIST', 'GRID'])
+  optionLayout?: string;
 
   @ApiPropertyOptional({ type: LocalizedTextDto })
   @IsOptional()

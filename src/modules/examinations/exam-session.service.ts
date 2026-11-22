@@ -3,7 +3,6 @@ import {
   ApplicationStatus,
   ExamOutcome,
   ExamSessionStatus,
-  ExamTopicCategory,
   ExamType,
   PersonnelStatus,
 } from '@prisma/client';
@@ -27,11 +26,11 @@ const INELIGIBLE_PERSONNEL: PersonnelStatus[] = [
   PersonnelStatus.RETIRED,
 ];
 
-const ALL_TOPIC_CATEGORIES: ExamTopicCategory[] = [
-  ExamTopicCategory.ROAD_SIGNS,
-  ExamTopicCategory.TRAFFIC_RULES,
-  ExamTopicCategory.SAFETY_MECHANICS,
-  ExamTopicCategory.MILITARY_REGULATIONS,
+const ALL_TOPIC_CATEGORIES: string[] = [
+  'ROAD_SIGNS',
+  'TRAFFIC_RULES',
+  'SAFETY_MECHANICS',
+  'MILITARY_REGULATIONS',
 ];
 
 @Injectable()
@@ -58,6 +57,7 @@ export class ExamSessionService {
       questionText: q.questionText,
       questionImageUrl: q.questionImageUrl || null,
       options,
+      optionLayout: q.optionLayout === 'GRID' ? 'GRID' : 'LIST',
       points: 20,
     };
   }
@@ -574,21 +574,14 @@ export class ExamSessionService {
 
       const totalQuestions = session.totalQuestions || session.answers.length;
       let totalCorrect = 0;
-      const topicStats: Record<
-        ExamTopicCategory,
-        { total: number; correct: number }
-      > = {
-        ROAD_SIGNS: { total: 0, correct: 0 },
-        TRAFFIC_RULES: { total: 0, correct: 0 },
-        SAFETY_MECHANICS: { total: 0, correct: 0 },
-        MILITARY_REGULATIONS: { total: 0, correct: 0 },
-      };
+      const topicStats: Record<string, { total: number; correct: number }> = {};
 
       for (const answer of session.answers) {
         const topic = answer.question.topicCategory;
-        if (topicStats[topic]) {
-          topicStats[topic].total++;
+        if (!topicStats[topic]) {
+          topicStats[topic] = { total: 0, correct: 0 };
         }
+        topicStats[topic].total++;
 
         const isCorrect =
           Boolean(answer.selectedOptionId) &&
@@ -596,9 +589,7 @@ export class ExamSessionService {
 
         if (isCorrect) {
           totalCorrect++;
-          if (topicStats[topic]) {
-            topicStats[topic].correct++;
-          }
+          topicStats[topic].correct++;
         }
       }
 

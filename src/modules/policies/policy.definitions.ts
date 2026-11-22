@@ -31,6 +31,26 @@ export const POLICY_DEFINITIONS = [
     default: 100,
     unit: '%',
   },
+  {
+    key: 'credentials.renewalWindowBeforeMonths',
+    group: 'credentials',
+    type: 'number',
+    integer: true,
+    min: 1,
+    max: 24,
+    default: 5,
+    unit: 'mo',
+  },
+  {
+    key: 'credentials.renewalWindowAfterMonths',
+    group: 'credentials',
+    type: 'number',
+    integer: true,
+    min: 1,
+    max: 24,
+    default: 5,
+    unit: 'mo',
+  },
 ] as const satisfies readonly PolicyDefinition[];
 
 export type PolicyKey = (typeof POLICY_DEFINITIONS)[number]['key'];

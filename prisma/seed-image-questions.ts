@@ -1,4 +1,4 @@
-import { PrismaClient, ExamTopicCategory } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 import * as Minio from 'minio';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -113,11 +113,11 @@ async function downloadAndStoreSigns() {
   }
 }
 
-async function seedImageQuestions() {
+async function seedImageQuestionRecords(client: PrismaClient = prisma) {
   console.log('Seeding exam questions with 4 image options...');
 
-  const trnAdminUser = await prisma.user.findFirst({ where: { email: 'training.admin@mod.gov.et' } });
-  const firstUser = await prisma.user.findFirst();
+  const trnAdminUser = await client.user.findFirst({ where: { email: 'training.admin@mod.gov.et' } });
+  const firstUser = await client.user.findFirst();
   const authorId = trnAdminUser?.id || firstUser?.id;
 
   if (!authorId) {
@@ -128,7 +128,7 @@ async function seedImageQuestions() {
     {
       code: 'Q-SIGN-IMG-001',
       categoryCode: 'COMMON',
-      topicCategory: ExamTopicCategory.ROAD_SIGNS,
+      topicCategory: 'ROAD_SIGNS',
       questionText: {
         en: 'Which of the following signs indicates that oncoming traffic has priority (You must give way to oncoming vehicles)?',
         am: 'ከሚከተሉት ምልክቶች መካከል ከፊት ለሚመጣ ተሽከርካሪ ቅድሚያ መስጠት እንዳለብህ የሚያመለክተው የትኛው ነው?',
@@ -170,7 +170,7 @@ async function seedImageQuestions() {
     {
       code: 'Q-SIGN-IMG-002',
       categoryCode: 'COMMON',
-      topicCategory: ExamTopicCategory.ROAD_SIGNS,
+      topicCategory: 'ROAD_SIGNS',
       questionText: {
         en: 'Which sign indicates a mandatory roundabout ahead where traffic moves in a circular direction?',
         am: 'ክብ አደባባይ መኖሩንና በክብ አቅጣጫ ብቻ መዞር ግዴታ መሆኑን የሚያሳየው ምልክት የትኛው ነው?',
@@ -212,7 +212,7 @@ async function seedImageQuestions() {
     {
       code: 'Q-SIGN-IMG-003',
       categoryCode: 'COMMON',
-      topicCategory: ExamTopicCategory.ROAD_SIGNS,
+      topicCategory: 'ROAD_SIGNS',
       questionText: {
         en: 'Which of the following signs strictly prohibits the entry of heavy military transport trucks or commercial goods vehicles?',
         am: 'ከባድ የጭነትና የኮንቮይ ተሽከርካሪዎች እንዳይገቡ በጥብቅ የተከለከለ መሆኑን የሚያመለክተው የትኛው ነው?',
@@ -258,7 +258,7 @@ async function seedImageQuestions() {
     {
       code: 'Q-SIGN-IMG-004',
       categoryCode: 'COMMON',
-      topicCategory: ExamTopicCategory.ROAD_SIGNS,
+      topicCategory: 'ROAD_SIGNS',
       questionText: {
         en: 'Which of the following signs indicates the end of all speed restrictions and passing prohibitions?',
         am: 'ቀደም ሲል የተጣሉ የፍጥነት ገደቦችና ክልከላዎች በሙሉ ማብቃታቸውን የሚያመለክተው የትኛው ነው?',
@@ -300,7 +300,7 @@ async function seedImageQuestions() {
   ];
 
   for (const q of imageQuestions) {
-    const record = await prisma.examQuestion.upsert({
+    const record = await client.examQuestion.upsert({
       where: { code: q.code },
       update: {
         categoryCode: q.categoryCode,
@@ -329,10 +329,14 @@ async function seedImageQuestions() {
   }
 }
 
+export async function seedImageQuestions(client: PrismaClient = prisma) {
+  await downloadAndStoreSigns();
+  await seedImageQuestionRecords(client);
+}
+
 async function main() {
   try {
-    await downloadAndStoreSigns();
-    await seedImageQuestions();
+    await seedImageQuestions(prisma);
     console.log('✅ Successfully downloaded signs and seeded image questions!');
   } catch (err) {
     console.error('❌ Error seeding image questions:', err);
@@ -342,4 +346,6 @@ async function main() {
   }
 }
 
-main();
+if (require.main === module) {
+  main();
+}

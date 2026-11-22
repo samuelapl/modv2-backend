@@ -44,7 +44,7 @@ import { SEED_PASSWORD } from './seed-password';
 import * as crypto from 'crypto';
 import { signCredentialPayload } from '../src/modules/credentials/helpers/qr-signer.helper';
 
-const prisma = new PrismaClient();
+let prisma = new PrismaClient();
 
 const DEMO_PREFIX = 'MOD-DEMO-';
 const TOTAL = 100;
@@ -354,12 +354,17 @@ async function lastSeq(
 }
 
 // ---------------------------------------------------------------------------
-// Main
+// Seed Function
 // ---------------------------------------------------------------------------
-async function main() {
-  const args = process.argv.slice(2);
-  const resetOnly = args.includes('--reset-only');
-  const reset = args.includes('--reset') || resetOnly;
+export async function seedDemo(
+  client?: PrismaClient,
+  options: { reset?: boolean; resetOnly?: boolean } = {},
+) {
+  if (client) {
+    prisma = client;
+  }
+  const resetOnly = options.resetOnly ?? false;
+  const reset = options.reset ?? resetOnly;
 
   console.log('--- MoD IDLMS DEMO Seed (100 drivers with permits) ---');
 
@@ -872,11 +877,21 @@ async function main() {
   console.log('--- Demo Seed Completed Successfully! ---');
 }
 
-main()
-  .catch((e) => {
+async function main() {
+  const args = process.argv.slice(2);
+  const resetOnly = args.includes('--reset-only');
+  const reset = args.includes('--reset') || resetOnly;
+
+  try {
+    await seedDemo(prisma, { reset, resetOnly });
+  } catch (e) {
     console.error('Demo seed error:', e);
     process.exit(1);
-  })
-  .finally(async () => {
+  } finally {
     await prisma.$disconnect();
-  });
+  }
+}
+
+if (require.main === module) {
+  main();
+}

@@ -33,11 +33,23 @@ describe('PoliciesService', () => {
     it('returns default value when nothing is stored in database', async () => {
       mockPrisma.policy.findMany.mockResolvedValue([]);
       const list = await service.list();
-      expect(list).toHaveLength(1);
+      expect(list).toHaveLength(3);
       expect(list[0]).toMatchObject({
         key: 'training.minAttendancePercent',
         defaultValue: 100,
         value: 100,
+        isDefault: true,
+      });
+      expect(list[1]).toMatchObject({
+        key: 'credentials.renewalWindowBeforeMonths',
+        defaultValue: 5,
+        value: 5,
+        isDefault: true,
+      });
+      expect(list[2]).toMatchObject({
+        key: 'credentials.renewalWindowAfterMonths',
+        defaultValue: 5,
+        value: 5,
         isDefault: true,
       });
     });

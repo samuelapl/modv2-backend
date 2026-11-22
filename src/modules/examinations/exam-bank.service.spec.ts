@@ -1,10 +1,17 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ExamTopicCategory } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { ExamBankService } from './exam-bank.service';
+import { BASELINE_TOPICS, ExamBankService } from './exam-bank.service';
 
 const mockPrisma = {
+  examTopic: {
+    findMany: jest.fn(),
+    findUnique: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+    upsert: jest.fn(),
+  },
   examQuestion: {
     findMany: jest.fn(),
     count: jest.fn(),
@@ -13,10 +20,12 @@ const mockPrisma = {
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
+    groupBy: jest.fn(),
   },
   examTopicQuota: {
     findMany: jest.fn(),
     upsert: jest.fn(),
+    deleteMany: jest.fn(),
   },
   $transaction: jest.fn((promises) => Promise.all(promises)),
 };
@@ -26,6 +35,10 @@ describe('ExamBankService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockPrisma.examTopic.findMany.mockResolvedValue(BASELINE_TOPICS.map((t) => ({ ...t, isActive: true })));
+    mockPrisma.examQuestion.groupBy.mockResolvedValue([]);
+    mockPrisma.examTopicQuota.findMany.mockResolvedValue([]);
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ExamBankService,
@@ -39,7 +52,7 @@ describe('ExamBankService', () => {
   describe('findQuestions', () => {
     it('returns paginated questions matching filter', async () => {
       mockPrisma.examQuestion.findMany.mockResolvedValue([
-        { id: 'q1', code: 'Q-01', topicCategory: ExamTopicCategory.ROAD_SIGNS },
+        { id: 'q1', code: 'Q-01', topicCategory: 'ROAD_SIGNS' },
       ]);
       mockPrisma.examQuestion.count.mockResolvedValue(1);
 
@@ -47,7 +60,7 @@ describe('ExamBankService', () => {
         page: 1,
         limit: 10,
         categoryCode: 'CAT-LV',
-        topicCategory: ExamTopicCategory.ROAD_SIGNS,
+        topicCategory: 'ROAD_SIGNS',
       });
 
       expect(res.items).toHaveLength(1);
@@ -57,7 +70,7 @@ describe('ExamBankService', () => {
         expect.objectContaining({
           where: {
             categoryCode: 'CAT-LV',
-            topicCategory: ExamTopicCategory.ROAD_SIGNS,
+            topicCategory: 'ROAD_SIGNS',
           },
           skip: 0,
           take: 10,
@@ -70,7 +83,7 @@ describe('ExamBankService', () => {
     const validDto = {
       code: 'Q-SIGNS-001',
       categoryCode: 'COMMON',
-      topicCategory: ExamTopicCategory.ROAD_SIGNS,
+      topicCategory: 'ROAD_SIGNS',
       questionText: { en: 'What does a red circle mean?', am: 'ቀይ ክብ ምን ያመለክታል?' },
       options: [
         { id: 'A', text: { en: 'Prohibition', am: 'ክልከላ' } },
@@ -127,23 +140,108 @@ describe('ExamBankService', () => {
     });
   });
 
-  describe('getTopicQuotas', () => {
-    it('returns default 4 topics with 10 questions each if none configured', async () => {
-      mockPrisma.examTopicQuota.findMany.mockResolvedValue([]);
-
-      const quotas = await service.getTopicQuotas('CAT-LV');
-      expect(quotas).toHaveLength(4);
-      expect(quotas.every((q) => q.questionCount === 10)).toBe(true);
-    });
-
-    it('merges stored quotas with default topics', async () => {
-      mockPrisma.examTopicQuota.findMany.mockResolvedValue([
-        { categoryCode: 'CAT-LV', topicCategory: ExamTopicCategory.ROAD_SIGNS, questionCount: 15 },
+  describe('topics management', () => {
+    it('lists topics with question counts', async () => {
+      mockPrisma.examTopic.findMany.mockResolvedValue([
+        { id: 't1', code: 'ROAD_SIGNS', name: { en: 'Road Signs' }, isActive: true, order: 1 },
+      ]);
+      mockPrisma.examQuestion.groupBy.mockResolvedValue([
+        { topicCategory: 'ROAD_SIGNS', _count: { id: 12 } },
       ]);
 
+      const topics = await service.listTopics();
+      expect(topics).toHaveLength(1);
+      expect(topics[0].code).toBe('ROAD_SIGNS');
+      expect(topics[0].questionsCount).toBe(12);
+    });
+
+    it('creates new topic and automatically reallocates quotas to 100%', async () => {
+      mockPrisma.examTopic.findUnique.mockResolvedValue(null);
+      mockPrisma.examTopic.create.mockResolvedValue({
+        id: 't-new',
+        code: 'FIRST_AID',
+        name: { en: 'First Aid' },
+        isActive: true,
+      });
+
+      // After adding, there are 5 active topics
+      const fiveTopics = [
+        ...BASELINE_TOPICS.map((t) => ({ ...t, isActive: true })),
+        { code: 'FIRST_AID', isActive: true, order: 5 },
+      ];
+      mockPrisma.examTopic.findMany.mockResolvedValue(fiveTopics);
+      mockPrisma.examTopicQuota.findMany.mockResolvedValue([{ categoryCode: 'COMMON' }]);
+
+      await service.createTopic({
+        code: 'FIRST_AID',
+        name: { en: 'First Aid' },
+      });
+
+      expect(mockPrisma.examTopic.create).toHaveBeenCalled();
+      // Should upsert quotas for 5 topics with 20% each (sum = 100%)
+      expect(mockPrisma.examTopicQuota.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: expect.objectContaining({
+            percentage: 20,
+          }),
+        }),
+      );
+    });
+
+    it('prevents deleting a topic if questions are assigned to it', async () => {
+      mockPrisma.examTopic.findUnique.mockResolvedValue({ id: 't1', code: 'ROAD_SIGNS' });
+      mockPrisma.examQuestion.count.mockResolvedValue(5);
+
+      await expect(service.deleteTopic('t1')).rejects.toThrow(ConflictException);
+    });
+
+    it('deletes topic and reallocates quotas when no questions assigned', async () => {
+      mockPrisma.examTopic.findUnique.mockResolvedValue({ id: 't1', code: 'DEFENSIVE' });
+      mockPrisma.examQuestion.count.mockResolvedValue(0);
+      mockPrisma.examTopic.findMany.mockResolvedValue(BASELINE_TOPICS.map((t) => ({ ...t, isActive: true })));
+
+      const res = await service.deleteTopic('t1');
+      expect(res.success).toBe(true);
+      expect(mockPrisma.examTopic.delete).toHaveBeenCalledWith({ where: { id: 't1' } });
+      expect(mockPrisma.examTopicQuota.deleteMany).toHaveBeenCalledWith({
+        where: { topicCategory: 'DEFENSIVE' },
+      });
+    });
+  });
+
+  describe('getTopicQuotas and updateTopicQuotas', () => {
+    it('returns quotas totaling 100% across active topics', async () => {
       const quotas = await service.getTopicQuotas('CAT-LV');
-      const signs = quotas.find((q) => q.topicCategory === ExamTopicCategory.ROAD_SIGNS);
-      expect(signs?.questionCount).toBe(15);
+      expect(quotas).toHaveLength(4);
+      const totalPct = quotas.reduce((sum, q) => sum + q.percentage, 0);
+      expect(totalPct).toBe(100);
+    });
+
+    it('rejects quota update if sum does not equal 100%', async () => {
+      const invalidQuotas = {
+        quotas: [
+          { categoryCode: 'COMMON', topicCategory: 'ROAD_SIGNS', percentage: 30 },
+          { categoryCode: 'COMMON', topicCategory: 'TRAFFIC_RULES', percentage: 40 },
+        ],
+      };
+
+      await expect(service.updateTopicQuotas(invalidQuotas as any)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('accepts and saves quotas when sum equals exactly 100%', async () => {
+      const validQuotas = {
+        quotas: [
+          { categoryCode: 'COMMON', topicCategory: 'ROAD_SIGNS', percentage: 25 },
+          { categoryCode: 'COMMON', topicCategory: 'TRAFFIC_RULES', percentage: 25 },
+          { categoryCode: 'COMMON', topicCategory: 'SAFETY_MECHANICS', percentage: 25 },
+          { categoryCode: 'COMMON', topicCategory: 'MILITARY_REGULATIONS', percentage: 25 },
+        ],
+      };
+
+      await service.updateTopicQuotas(validQuotas as any);
+      expect(mockPrisma.examTopicQuota.upsert).toHaveBeenCalledTimes(4);
     });
   });
 
@@ -151,7 +249,7 @@ describe('ExamBankService', () => {
     it('returns Q-SIGN-001 when no questions exist for ROAD_SIGNS', async () => {
       mockPrisma.examQuestion.findMany.mockResolvedValue([]);
 
-      const res = await service.getNextCode(ExamTopicCategory.ROAD_SIGNS);
+      const res = await service.getNextCode('ROAD_SIGNS');
       expect(res.code).toBe('Q-SIGN-001');
     });
 
@@ -161,8 +259,15 @@ describe('ExamBankService', () => {
         { code: 'Q-SIGN-004' },
       ]);
 
-      const res = await service.getNextCode(ExamTopicCategory.ROAD_SIGNS);
+      const res = await service.getNextCode('ROAD_SIGNS');
       expect(res.code).toBe('Q-SIGN-005');
+    });
+
+    it('generates code for custom dynamic topic', async () => {
+      mockPrisma.examQuestion.findMany.mockResolvedValue([]);
+
+      const res = await service.getNextCode('FIRST_AID');
+      expect(res.code).toBe('Q-FIRS-001');
     });
   });
 });

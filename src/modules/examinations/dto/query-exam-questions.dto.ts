@@ -1,5 +1,4 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { ExamTopicCategory } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
@@ -24,10 +23,10 @@ export class QueryExamQuestionsDto {
   @IsString()
   categoryCode?: string;
 
-  @ApiPropertyOptional({ enum: ExamTopicCategory })
+  @ApiPropertyOptional({ example: 'ROAD_SIGNS' })
   @IsOptional()
-  @IsEnum(ExamTopicCategory)
-  topicCategory?: ExamTopicCategory;
+  @IsString()
+  topicCategory?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

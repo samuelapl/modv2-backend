@@ -32,10 +32,14 @@ function addMonths(date: Date, months: number): Date {
   return d;
 }
 
-export function renewalWindow(expiryDate: Date) {
+export function renewalWindow(
+  expiryDate: Date,
+  monthsBefore: number = RENEWAL_WINDOW_MONTHS_BEFORE,
+  monthsAfter: number = RENEWAL_WINDOW_MONTHS_AFTER,
+) {
   return {
-    opensAt: addMonths(expiryDate, -RENEWAL_WINDOW_MONTHS_BEFORE),
-    closesAt: addMonths(expiryDate, RENEWAL_WINDOW_MONTHS_AFTER),
+    opensAt: addMonths(expiryDate, -monthsBefore),
+    closesAt: addMonths(expiryDate, monthsAfter),
   };
 }
 
@@ -73,6 +77,10 @@ export type RenewablePermit = NonNullable<
 export function evaluateRenewal(
   permit: RenewablePermit | null,
   now: Date = new Date(),
+  options?: {
+    monthsBefore?: number;
+    monthsAfter?: number;
+  },
 ): {
   state: RenewalState;
   message: string;
@@ -80,7 +88,12 @@ export function evaluateRenewal(
   params?: ErrorParams;
   opensAt?: Date;
   closesAt?: Date;
+  monthsBefore?: number;
+  monthsAfter?: number;
 } {
+  const monthsBefore = options?.monthsBefore ?? RENEWAL_WINDOW_MONTHS_BEFORE;
+  const monthsAfter = options?.monthsAfter ?? RENEWAL_WINDOW_MONTHS_AFTER;
+
   if (!permit) {
     return {
       state: 'NO_PERMIT',
@@ -107,20 +120,22 @@ export function evaluateRenewal(
     };
   }
 
-  const { opensAt, closesAt } = renewalWindow(permit.expiryDate);
+  const { opensAt, closesAt } = renewalWindow(permit.expiryDate, monthsBefore, monthsAfter);
   if (now < opensAt) {
     return {
       state: 'NOT_YET',
       opensAt,
       closesAt,
+      monthsBefore,
+      monthsAfter,
       code: 'RENEWAL_NOT_YET_OPEN',
       params: {
         permit: permit.credentialNumber,
         opensDate: opensAt.toISOString(),
-        months: RENEWAL_WINDOW_MONTHS_BEFORE,
+        months: monthsBefore,
         expiryDate: permit.expiryDate.toISOString(),
       },
-      message: `Renewal for permit ${permit.credentialNumber} opens on ${fmt(opensAt)} (${RENEWAL_WINDOW_MONTHS_BEFORE} months before it expires on ${fmt(permit.expiryDate)}).`,
+      message: `Renewal for permit ${permit.credentialNumber} opens on ${fmt(opensAt)} (${monthsBefore} months before it expires on ${fmt(permit.expiryDate)}).`,
     };
   }
   if (now > closesAt) {
@@ -128,20 +143,24 @@ export function evaluateRenewal(
       state: 'CLOSED',
       opensAt,
       closesAt,
+      monthsBefore,
+      monthsAfter,
       code: 'RENEWAL_GRACE_PERIOD_ENDED',
       params: {
         permit: permit.credentialNumber,
         expiryDate: permit.expiryDate.toISOString(),
-        months: RENEWAL_WINDOW_MONTHS_AFTER,
+        months: monthsAfter,
         closesDate: closesAt.toISOString(),
       },
-      message: `Permit ${permit.credentialNumber} expired on ${fmt(permit.expiryDate)} and the ${RENEWAL_WINDOW_MONTHS_AFTER}-month renewal grace period ended on ${fmt(closesAt)}. A new authorization is required.`,
+      message: `Permit ${permit.credentialNumber} expired on ${fmt(permit.expiryDate)} and the ${monthsAfter}-month renewal grace period ended on ${fmt(closesAt)}. A new authorization is required.`,
     };
   }
   return {
     state: 'OPEN',
     opensAt,
     closesAt,
+    monthsBefore,
+    monthsAfter,
     message:
       permit.expiryDate < now
         ? `Permit ${permit.credentialNumber} expired on ${fmt(permit.expiryDate)}; renewal is allowed until ${fmt(closesAt)}.`
@@ -160,10 +179,15 @@ export async function assertRenewalAllowed(
     categoryIds: string[];
     checkWindow: boolean;
     now?: Date;
+    monthsBefore?: number;
+    monthsAfter?: number;
   },
 ) {
   const permit = await findRenewablePermit(client, params.driverProfileId);
-  const verdict = evaluateRenewal(permit, params.now);
+  const verdict = evaluateRenewal(permit, params.now, {
+    monthsBefore: params.monthsBefore,
+    monthsAfter: params.monthsAfter,
+  });
 
   if (verdict.state === 'NO_PERMIT' || verdict.state === 'BLOCKED') {
     throw new AppBadRequestException(

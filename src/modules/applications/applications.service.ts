@@ -48,6 +48,7 @@ import {
   RENEWAL_WINDOW_MONTHS_AFTER,
   RENEWAL_WINDOW_MONTHS_BEFORE,
 } from './helpers/renewal.helper';
+import { PoliciesService } from '../policies/policies.service';
 import {
   evaluateReplacement,
   resolveReplacementPermit,
@@ -174,7 +175,18 @@ export class ApplicationsService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly eventEmitter?: EventEmitter2,
+    @Optional() private readonly policiesService?: PoliciesService,
   ) {}
+
+  private async getRenewalWindowMonths(): Promise<{ monthsBefore: number; monthsAfter: number }> {
+    const monthsBefore =
+      (await this.policiesService?.getNumber('credentials.renewalWindowBeforeMonths')) ??
+      RENEWAL_WINDOW_MONTHS_BEFORE;
+    const monthsAfter =
+      (await this.policiesService?.getNumber('credentials.renewalWindowAfterMonths')) ??
+      RENEWAL_WINDOW_MONTHS_AFTER;
+    return { monthsBefore, monthsAfter };
+  }
 
   getStatus() {
     return {
@@ -346,10 +358,13 @@ export class ApplicationsService {
     // Renewal needs an existing permit covering these categories; the date
     // window is only enforced once the application is actually submitted.
     if (dto.type === ApplicationType.RENEWAL) {
+      const { monthsBefore, monthsAfter } = await this.getRenewalWindowMonths();
       await assertRenewalAllowed(this.prisma, {
         driverProfileId: dto.driverProfileId,
         categoryIds: uniqueCategoryIds,
         checkWindow: submitNow,
+        monthsBefore,
+        monthsAfter,
       });
     }
 
@@ -862,10 +877,13 @@ export class ApplicationsService {
         : null;
 
     if (existing.type === ApplicationType.RENEWAL) {
+      const { monthsBefore, monthsAfter } = await this.getRenewalWindowMonths();
       await assertRenewalAllowed(this.prisma, {
         driverProfileId: existing.driverProfileId,
         categoryIds: nextCategoryIds,
         checkWindow: true,
+        monthsBefore,
+        monthsAfter,
       });
     }
 
@@ -1410,15 +1428,16 @@ export class ApplicationsService {
     }
     this.assertSubmitScope(driver, user);
 
+    const { monthsBefore, monthsAfter } = await this.getRenewalWindowMonths();
     const permit = await findRenewablePermit(this.prisma, driver.id);
-    const verdict = evaluateRenewal(permit);
+    const verdict = evaluateRenewal(permit, new Date(), { monthsBefore, monthsAfter });
     return {
       state: verdict.state,
       message: verdict.message,
       windowOpensAt: verdict.opensAt ?? null,
       windowClosesAt: verdict.closesAt ?? null,
-      monthsBefore: RENEWAL_WINDOW_MONTHS_BEFORE,
-      monthsAfter: RENEWAL_WINDOW_MONTHS_AFTER,
+      monthsBefore,
+      monthsAfter,
       permit: permit
         ? {
             id: permit.id,

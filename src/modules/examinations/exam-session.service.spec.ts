@@ -3,7 +3,6 @@ import {
   ApplicationStatus,
   ExamOutcome,
   ExamSessionStatus,
-  ExamTopicCategory,
   ExamType,
   PersonnelStatus,
 } from '@prisma/client';
@@ -47,7 +46,7 @@ const mockQuestions = [
     id: 'q-sign-1',
     code: 'Q-SIGNS-001',
     categoryCode: 'COMMON',
-    topicCategory: ExamTopicCategory.ROAD_SIGNS,
+    topicCategory: 'ROAD_SIGNS',
     questionText: { en: 'What does a STOP sign mean?', am: 'የቁም ምልክት' },
     questionImageUrl: null,
     options: [
@@ -62,7 +61,7 @@ const mockQuestions = [
     id: 'q-rule-1',
     code: 'Q-RULES-001',
     categoryCode: 'COMMON',
-    topicCategory: ExamTopicCategory.TRAFFIC_RULES,
+    topicCategory: 'TRAFFIC_RULES',
     questionText: { en: 'Right of way at roundabouts?', am: 'አደባባይ' },
     questionImageUrl: null,
     options: [
@@ -77,7 +76,7 @@ const mockQuestions = [
     id: 'q-safe-1',
     code: 'Q-SAFE-001',
     categoryCode: 'CAT-LV',
-    topicCategory: ExamTopicCategory.SAFETY_MECHANICS,
+    topicCategory: 'SAFETY_MECHANICS',
     questionText: { en: 'Check tyre pressure when?', am: 'ጎማ' },
     questionImageUrl: null,
     options: [
@@ -92,7 +91,7 @@ const mockQuestions = [
     id: 'q-mil-1',
     code: 'Q-MIL-001',
     categoryCode: 'COMMON',
-    topicCategory: ExamTopicCategory.MILITARY_REGULATIONS,
+    topicCategory: 'MILITARY_REGULATIONS',
     questionText: { en: 'Convoy blackout lights?', am: 'ኮንቮይ' },
     questionImageUrl: null,
     options: [
@@ -211,10 +210,10 @@ describe('ExamSessionService', () => {
       prisma.examinationRecord.findFirst.mockResolvedValue(null); // No previous pass
       prisma.examSession.findFirst.mockResolvedValue(null); // No active session
       prisma.examTopicQuota.findMany.mockResolvedValue([
-        { categoryCode: 'COMMON', topicCategory: ExamTopicCategory.ROAD_SIGNS, questionCount: 1 },
-        { categoryCode: 'COMMON', topicCategory: ExamTopicCategory.TRAFFIC_RULES, questionCount: 1 },
-        { categoryCode: 'CAT-LV', topicCategory: ExamTopicCategory.SAFETY_MECHANICS, questionCount: 1 },
-        { categoryCode: 'COMMON', topicCategory: ExamTopicCategory.MILITARY_REGULATIONS, questionCount: 1 },
+        { categoryCode: 'COMMON', topicCategory: 'ROAD_SIGNS', questionCount: 1 },
+        { categoryCode: 'COMMON', topicCategory: 'TRAFFIC_RULES', questionCount: 1 },
+        { categoryCode: 'CAT-LV', topicCategory: 'SAFETY_MECHANICS', questionCount: 1 },
+        { categoryCode: 'COMMON', topicCategory: 'MILITARY_REGULATIONS', questionCount: 1 },
       ]);
       prisma.examQuestion.findMany.mockResolvedValue(mockQuestions);
 

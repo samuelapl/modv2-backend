@@ -1,7 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { ExamTopicCategory } from '@prisma/client';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsEnum, IsInt, IsNotEmpty, IsString, Min, ValidateNested } from 'class-validator';
+import { IsArray, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, ValidateNested } from 'class-validator';
 
 export class ExamQuotaItemDto {
   @ApiProperty({ example: 'CAT-LV' })
@@ -9,17 +8,30 @@ export class ExamQuotaItemDto {
   @IsNotEmpty()
   categoryCode: string;
 
-  @ApiProperty({ enum: ExamTopicCategory, example: ExamTopicCategory.ROAD_SIGNS })
-  @IsEnum(ExamTopicCategory)
-  topicCategory: ExamTopicCategory;
+  @ApiProperty({ example: 'ROAD_SIGNS' })
+  @IsString()
+  @IsNotEmpty()
+  topicCategory: string;
 
-  @ApiProperty({ example: 10 })
+  @ApiProperty({ example: 25, description: 'Percentage of exam questions allocated to this topic (0-100)' })
   @IsInt()
   @Min(0)
-  questionCount: number;
+  @Max(100)
+  percentage: number;
+
+  @ApiPropertyOptional({ example: 10 })
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  questionCount?: number;
 }
 
 export class UpdateExamQuotasDto {
+  @ApiPropertyOptional({ example: 'COMMON' })
+  @IsString()
+  @IsOptional()
+  categoryCode?: string;
+
   @ApiProperty({ type: [ExamQuotaItemDto] })
   @IsArray()
   @ValidateNested({ each: true })
