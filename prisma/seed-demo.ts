@@ -89,6 +89,42 @@ const PERSONNEL_CHANGE: PersonnelStatus[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// Realistic Ethiopian portraits available in frontend/public/
+// ---------------------------------------------------------------------------
+const MALE_PHOTOS = [
+  '/african-man-7398921_1280.jpg',
+  '/avatars/MOD-88219.jpg',
+  '/avatars/ND-91001.jpg',
+  '/avatars/ND-91003.jpg',
+  '/avatars/ND-91005.jpg',
+  '/avatars/ND-91007.jpg',
+  '/avatars/ND-91008.jpg',
+  '/avatars/ND-91010.jpg',
+  '/avatars/ND-91011.jpg',
+  '/avatars/ND-91013.jpg',
+  '/avatars/ND-91015.jpg',
+  '/avatars/ND-91017.jpg',
+  '/avatars/ND-91019.jpg',
+  '/avatars/ND-91021.jpg',
+  '/avatars/ND-91023.jpg',
+  '/avatars/ND-91025.jpg',
+];
+
+const FEMALE_PHOTOS = [
+  '/avatars/ND-91002.jpg',
+  '/avatars/ND-91004.jpg',
+  '/avatars/ND-91006.jpg',
+  '/avatars/ND-91009.jpg',
+  '/avatars/ND-91012.jpg',
+  '/avatars/ND-91014.jpg',
+  '/avatars/ND-91016.jpg',
+  '/avatars/ND-91018.jpg',
+  '/avatars/ND-91020.jpg',
+  '/avatars/ND-91022.jpg',
+  '/avatars/ND-91024.jpg',
+];
+
+// ---------------------------------------------------------------------------
 // Reference data for realistic Ethiopian profiles
 // ---------------------------------------------------------------------------
 const MALE_NAMES = [
@@ -426,8 +462,18 @@ export async function seedDemo(
     const n = i + 1;
     const serviceNumber = `${DEMO_PREFIX}${pad(n, 3)}`;
 
+    const gender: Gender = rand() < 0.72 ? Gender.MALE : Gender.FEMALE;
+    const photoUrl =
+      gender === Gender.MALE
+        ? MALE_PHOTOS[i % MALE_PHOTOS.length]
+        : FEMALE_PHOTOS[i % FEMALE_PHOTOS.length];
+
     const existing = await prisma.user.findUnique({ where: { serviceNumber } });
     if (existing) {
+      await prisma.driverProfile.updateMany({
+        where: { userId: existing.id },
+        data: { photoUrl },
+      });
       skipped++;
       continue;
     }
@@ -435,7 +481,6 @@ export async function seedDemo(
     const scenario = scenarioFor(i);
 
     // ---- Identity ----------------------------------------------------------
-    const gender: Gender = rand() < 0.72 ? Gender.MALE : Gender.FEMALE;
     const firstName = gender === Gender.MALE ? pick(MALE_NAMES) : pick(FEMALE_NAMES);
     const middleName = pick(MALE_NAMES); // father's name
     const lastName = pick(MALE_NAMES); // grandfather's name
@@ -568,6 +613,7 @@ export async function seedDemo(
             nationalIdNumber: `FAN-${pad(100000000000 + n * 7919, 12)}`,
             dateOfBirth: dob,
             bloodGroup: pick(BLOOD_GROUPS),
+            photoUrl,
             contactPhone: phone,
             emergencyContactName: emergencyName,
             emergencyContactPhone: emergencyPhone,

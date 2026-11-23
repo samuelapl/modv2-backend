@@ -106,6 +106,19 @@ export class StorageService implements OnModuleInit {
     objectKey: string,
     expirySeconds = 3600,
   ): Promise<string> {
+    if (
+      objectKey.startsWith('/') ||
+      objectKey.startsWith('http://') ||
+      objectKey.startsWith('https://')
+    ) {
+      return objectKey;
+    }
+    if (
+      objectKey.startsWith('avatars/') ||
+      objectKey.includes('african-man')
+    ) {
+      return `/${objectKey.replace(/^\//, '')}`;
+    }
     return this.minioClient.presignedGetObject(bucket, objectKey, expirySeconds);
   }
 

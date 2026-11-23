@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import {
   ApplicationStatus,
   ExamOutcome,
@@ -35,6 +35,8 @@ const ALL_TOPIC_CATEGORIES: string[] = [
 
 @Injectable()
 export class ExamSessionService {
+  private readonly logger = new Logger(ExamSessionService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   /**
@@ -78,7 +80,7 @@ export class ExamSessionService {
    * Start a new theoretical exam session or resume an existing in-progress one.
    */
   async startSession(dto: StartExamSessionDto, examiner: RequestUserContext) {
-    const categoryCode = dto.categoryCode.trim().toUpperCase();
+    let categoryCode = dto.categoryCode?.trim().toUpperCase();
 
     // 1. Resolve Driver Profile
     let driver;
@@ -119,7 +121,108 @@ export class ExamSessionService {
       );
     }
 
-    // 3. Resolve Vehicle Category
+    // 3. Resolve Candidate Application & Category
+    let application: any = null;
+
+    if (dto.applicationId) {
+      application = await this.prisma.application.findFirst({
+        where: {
+          id: dto.applicationId,
+          driverProfileId: driver.id,
+          status: ApplicationStatus.EXAM_PENDING,
+        },
+        include: {
+          requestedCategories: { include: { category: true } },
+          examRecords: true,
+        },
+      });
+    }
+
+    if (!application && categoryCode) {
+      application = await this.prisma.application.findFirst({
+        where: {
+          driverProfileId: driver.id,
+          status: ApplicationStatus.EXAM_PENDING,
+          requestedCategories: {
+            some: { category: { code: categoryCode } },
+          },
+        },
+        include: {
+          requestedCategories: { include: { category: true } },
+          examRecords: true,
+        },
+        orderBy: { updatedAt: 'desc' },
+      });
+    }
+
+    // If still not found, check if driver has ANY EXAM_PENDING application
+    if (!application) {
+      const pendingApp = await this.prisma.application.findFirst({
+        where: {
+          driverProfileId: driver.id,
+          status: ApplicationStatus.EXAM_PENDING,
+        },
+        include: {
+          requestedCategories: { include: { category: true } },
+          examRecords: true,
+        },
+        orderBy: { updatedAt: 'desc' },
+      });
+
+      if (pendingApp) {
+        const availableCodes = pendingApp.requestedCategories.map((rc) => rc.category.code);
+        if (availableCodes.length === 1 || !categoryCode) {
+          // Auto-select or auto-correct when candidate only has 1 pending category
+          if (categoryCode && categoryCode !== availableCodes[0]) {
+            this.logger.warn(
+              `Requested category ${categoryCode} does not match driver applied category ${availableCodes[0]}. Auto-correcting.`,
+            );
+          }
+          categoryCode = availableCodes[0];
+          application = pendingApp;
+        } else if (categoryCode && !availableCodes.includes(categoryCode)) {
+          throw new AppBadRequestException(
+            'EXAM_APPLICATION_CATEGORY_MISMATCH',
+            { requestedCategory: categoryCode, availableCategories: availableCodes.join(', ') },
+            `Driver ${driver.serviceNumber} has an application in EXAM_PENDING for [${availableCodes.join(', ')}], but exam was requested for ${categoryCode}.`,
+          );
+        } else {
+          application = pendingApp;
+        }
+      }
+    }
+
+    if (!application) {
+      throw new AppBadRequestException(
+        'EXAM_APPLICATION_NOT_EXAM_PENDING',
+        {},
+        `No application in EXAM_PENDING status found for driver ${driver.serviceNumber}${categoryCode ? ` and category ${categoryCode}` : ''}.`,
+      );
+    }
+
+    if (!categoryCode) {
+      // Pick first requested category that doesn't have locked PASS
+      const pendingCat = application.requestedCategories.find(
+        (rc: any) =>
+          !application.examRecords?.some(
+            (er: any) =>
+              er.categoryCode === rc.category.code &&
+              er.examType === ExamType.THEORETICAL &&
+              er.outcome === ExamOutcome.PASS,
+          ),
+      );
+      categoryCode = pendingCat?.category.code || application.requestedCategories[0]?.category.code;
+    }
+
+    if (!categoryCode) {
+      throw new AppBadRequestException(
+        'EXAM_CATEGORY_NOT_FOUND',
+        {},
+        'No vehicle category specified or found on candidate application.',
+      );
+    }
+
+    // 4. Resolve Vehicle Category
     const category = await this.prisma.vehicleCategory.findUnique({
       where: { code: categoryCode },
     });
@@ -128,34 +231,6 @@ export class ExamSessionService {
         'EXAM_CATEGORY_NOT_FOUND',
         { categoryCode },
         `Vehicle category ${categoryCode} not found.`,
-      );
-    }
-
-    // 4. Resolve Candidate Application
-    const appWhere: any = {
-      driverProfileId: driver.id,
-      status: ApplicationStatus.EXAM_PENDING,
-      requestedCategories: {
-        some: { category: { code: categoryCode } },
-      },
-    };
-    if (dto.applicationId) {
-      appWhere.id = dto.applicationId;
-    }
-
-    const application = await this.prisma.application.findFirst({
-      where: appWhere,
-      include: {
-        requestedCategories: { include: { category: true } },
-      },
-      orderBy: { updatedAt: 'desc' },
-    });
-
-    if (!application) {
-      throw new AppBadRequestException(
-        'EXAM_APPLICATION_NOT_EXAM_PENDING',
-        {},
-        `No application in EXAM_PENDING status found for driver ${driver.serviceNumber} and category ${categoryCode}.`,
       );
     }
 
@@ -415,6 +490,7 @@ export class ExamSessionService {
       throw new AppNotFoundException('EXAM_DRIVER_NOT_FOUND', {}, 'Candidate not found.');
     }
 
+    // 1. Check for active session in progress
     const session = await this.prisma.examSession.findFirst({
       where: {
         driverProfileId: driver.id,
@@ -422,6 +498,62 @@ export class ExamSessionService {
       },
       orderBy: { startedAt: 'desc' },
     });
+
+    // 2. Fetch candidate's applications in EXAM_PENDING status
+    const pendingApplications = await this.prisma.application.findMany({
+      where: {
+        driverProfileId: driver.id,
+        status: ApplicationStatus.EXAM_PENDING,
+      },
+      include: {
+        requestedCategories: { include: { category: true } },
+        examRecords: true,
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    const allRequestedCategories: string[] = [];
+    const eligibleCategories: string[] = [];
+
+    for (const app of pendingApplications) {
+      for (const rc of app.requestedCategories) {
+        const catCode = rc.category.code;
+        if (!allRequestedCategories.includes(catCode)) {
+          allRequestedCategories.push(catCode);
+        }
+        const alreadyPassed = app.examRecords?.some(
+          (er) =>
+            er.categoryCode === catCode &&
+            er.examType === ExamType.THEORETICAL &&
+            er.outcome === ExamOutcome.PASS,
+        );
+        if (!alreadyPassed && !eligibleCategories.includes(catCode)) {
+          eligibleCategories.push(catCode);
+        }
+      }
+    }
+
+    const pendingApp = pendingApplications[0]
+      ? {
+          id: pendingApplications[0].id,
+          applicationNumber: pendingApplications[0].applicationNumber,
+          status: pendingApplications[0].status,
+        }
+      : null;
+
+    const canTakeExam =
+      !INELIGIBLE_PERSONNEL.includes(driver.personnelStatus) &&
+      pendingApplications.length > 0 &&
+      eligibleCategories.length > 0;
+
+    let ineligibilityReason: string | null = null;
+    if (INELIGIBLE_PERSONNEL.includes(driver.personnelStatus)) {
+      ineligibilityReason = `Driver status is ${driver.personnelStatus}; cannot take examination.`;
+    } else if (pendingApplications.length === 0) {
+      ineligibilityReason = `No application found in EXAM_PENDING status for this candidate.`;
+    } else if (eligibleCategories.length === 0) {
+      ineligibilityReason = `Candidate has already passed theoretical examination for all requested categories.`;
+    }
 
     if (!session) {
       const lastCompletedSession = await this.prisma.examSession.findFirst({
@@ -440,6 +572,12 @@ export class ExamSessionService {
         hasActiveSession: false,
         candidate: driver,
         latestScorecard: lastCompletedSession ? this.buildResultSummary(lastCompletedSession) : null,
+        pendingApplication: pendingApp,
+        requestedCategories: allRequestedCategories,
+        eligibleCategories,
+        categoryCode: eligibleCategories[0] || allRequestedCategories[0] || null,
+        canTakeExam,
+        ineligibilityReason,
       };
     }
 
@@ -450,7 +588,17 @@ export class ExamSessionService {
 
     if (remainingSeconds <= 0) {
       const scorecard = await this.submitAndGrade(session.id, ExamSessionStatus.TIMED_OUT);
-      return { hasActiveSession: false, candidate: driver, latestScorecard: scorecard };
+      return {
+        hasActiveSession: false,
+        candidate: driver,
+        latestScorecard: scorecard,
+        pendingApplication: pendingApp,
+        requestedCategories: allRequestedCategories,
+        eligibleCategories,
+        categoryCode: eligibleCategories[0] || allRequestedCategories[0] || null,
+        canTakeExam,
+        ineligibilityReason,
+      };
     }
 
     return {
@@ -458,7 +606,13 @@ export class ExamSessionService {
       sessionId: session.id,
       categoryCode: session.categoryCode,
       remainingSeconds,
+      durationMinutes: session.durationMinutes,
       candidate: driver,
+      pendingApplication: pendingApp,
+      requestedCategories: allRequestedCategories,
+      eligibleCategories,
+      canTakeExam: true,
+      ineligibilityReason: null,
     };
   }
 

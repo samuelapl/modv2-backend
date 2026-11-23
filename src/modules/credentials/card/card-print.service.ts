@@ -1,4 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
 import { ConfigService } from '@nestjs/config';
 import { CredentialStatus } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -158,6 +160,21 @@ export class CardPrintService {
   private async loadPhoto(photoKey: string | null): Promise<string | null> {
     if (!photoKey) return null;
     try {
+      const cleanKey = photoKey.replace(/^\//, '');
+      const localCandidates = [
+        path.resolve(process.cwd(), '../frontend/public', cleanKey),
+        path.resolve(process.cwd(), 'frontend/public', cleanKey),
+        path.resolve(process.cwd(), 'public', cleanKey),
+      ];
+      for (const p of localCandidates) {
+        if (fs.existsSync(p)) {
+          const ext = p.slice(p.lastIndexOf('.')).toLowerCase();
+          const mime = PHOTO_MIME[ext] || 'image/jpeg';
+          const bytes = fs.readFileSync(p);
+          return `data:${mime};base64,${bytes.toString('base64')}`;
+        }
+      }
+
       const ext = photoKey.slice(photoKey.lastIndexOf('.')).toLowerCase();
       const mime = PHOTO_MIME[ext];
       if (!mime) return null;

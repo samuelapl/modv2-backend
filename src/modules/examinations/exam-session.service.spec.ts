@@ -119,6 +119,7 @@ describe('ExamSessionService', () => {
       application: {
         findFirst: jest.fn(),
         findUnique: jest.fn(),
+        findMany: jest.fn(),
         update: jest.fn(),
       },
       examinationRecord: {
@@ -453,6 +454,51 @@ describe('ExamSessionService', () => {
       const res = await service.recordViolation('session-1', { reason: 'FULLSCREEN_EXIT' });
       expect(res.success).toBe(true);
       expect(res.violationCount).toBe(1);
+    });
+  });
+
+  describe('checkCandidateActiveSession', () => {
+    it('returns candidate pending application and eligible categories when no active session', async () => {
+      prisma.driverProfile.findUnique.mockResolvedValue(mockDriver);
+      prisma.examSession.findFirst.mockResolvedValue(null);
+      prisma.application.findMany.mockResolvedValue([
+        {
+          id: 'app-sp-1',
+          applicationNumber: 'APP-2026-00235',
+          status: ApplicationStatus.EXAM_PENDING,
+          requestedCategories: [
+            { category: { code: 'CAT-SP', name: 'Specialized Vehicle' } },
+          ],
+          examRecords: [],
+        },
+      ]);
+
+      const result = await service.checkCandidateActiveSession(mockDriver.serviceNumber);
+
+      expect(result.hasActiveSession).toBe(false);
+      expect(result.candidate.id).toBe(mockDriver.id);
+      expect(result.eligibleCategories).toEqual(['CAT-SP']);
+      expect(result.categoryCode).toBe('CAT-SP');
+      expect(result.canTakeExam).toBe(true);
+      expect(result.pendingApplication?.applicationNumber).toBe('APP-2026-00235');
+    });
+
+    it('returns hasActiveSession true when candidate is actively taking an exam', async () => {
+      prisma.driverProfile.findUnique.mockResolvedValue(mockDriver);
+      prisma.examSession.findFirst.mockResolvedValue({
+        id: 'active-session-1',
+        categoryCode: 'CAT-SP',
+        durationMinutes: 45,
+        expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      });
+      prisma.application.findMany.mockResolvedValue([]);
+
+      const result = await service.checkCandidateActiveSession(mockDriver.serviceNumber);
+
+      expect(result.hasActiveSession).toBe(true);
+      expect(result.sessionId).toBe('active-session-1');
+      expect(result.categoryCode).toBe('CAT-SP');
+      expect(result.remainingSeconds).toBeGreaterThan(0);
     });
   });
 });

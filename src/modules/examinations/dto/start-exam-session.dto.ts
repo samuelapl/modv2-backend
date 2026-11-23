@@ -18,10 +18,10 @@ export class StartExamSessionDto {
   @IsUUID()
   applicationId?: string;
 
-  @ApiProperty({ description: 'Vehicle category code to be examined (e.g. CAT-LV, CAT-HV, etc.)', example: 'CAT-LV' })
+  @ApiPropertyOptional({ description: 'Vehicle category code to be examined (e.g. CAT-LV, CAT-HV, etc.)', example: 'CAT-LV' })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  categoryCode: string;
+  categoryCode?: string;
 
   @ApiPropertyOptional({ description: 'Session time limit in minutes (default 45)', example: 45 })
   @IsOptional()
